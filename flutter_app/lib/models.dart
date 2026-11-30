@@ -6,6 +6,11 @@ const savingsEntryTypes = <String>{
   'fixed_deposit',
   'recurring_deposit',
   'digital_wallet',
+  'gold',
+  'chit_fund',
+  'post_office',
+  'mutual_fund',
+  'property',
   'other',
 };
 

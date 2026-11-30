@@ -6,6 +6,7 @@ import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
 import 'package:kadan_kanakku/app_services.dart';
+import 'package:kadan_kanakku/collection_models.dart';
 import 'package:kadan_kanakku/emi_models.dart';
 import 'package:kadan_kanakku/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -60,6 +61,36 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('₹ ••••••'), findsWidgets);
     expect(find.text('₹5,000'), findsNothing);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('collection amounts respect amount privacy on home',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final collection = CollectionLoan(
+      id: 'privacy-collection',
+      direction: 'given',
+      person: 'Kumar',
+      principal: 7500,
+      rate: 0,
+      type: CollectionLoanType.monthlyInterestOnly,
+      startDate: DateTime(2026, 1, 1),
+      firstDueDate: DateTime(2026, 2, 1),
+      note: '',
+    );
+    secureData[SecureDataStore.collectionsKey] = jsonEncode([
+      collection.toJson(),
+    ]);
+
+    await tester.pumpWidget(const KadanKanakkuApp());
+    await tester.pumpAndSettle();
+
+    expect(find.text('₹7,500'), findsWidgets);
+    await tester.tap(find.byTooltip('Hide amounts'));
+    await tester.pumpAndSettle();
+    expect(find.text('₹7,500'), findsNothing);
+    expect(find.text('₹ ••••••'), findsWidgets);
     await tester.pump(const Duration(seconds: 4));
     await tester.pumpAndSettle();
   });
@@ -387,6 +418,58 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('reports include all account types', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final emi = EmiLoan(
+      id: 'reports-emi',
+      direction: 'given',
+      person: 'Kumar',
+      phone: '',
+      principal: 12000,
+      rate: 12,
+      tenureMonths: 6,
+      startDate: DateTime(2026, 1, 1),
+      firstDueDate: DateTime(2026, 2, 1),
+      interestMethod: 'reducing',
+      note: '',
+    );
+    final collection = CollectionLoan(
+      id: 'reports-collection',
+      direction: 'given',
+      person: 'Kumar',
+      principal: 5000,
+      rate: 12,
+      type: CollectionLoanType.monthlyInterestOnly,
+      startDate: DateTime(2026, 1, 1),
+      firstDueDate: DateTime(2026, 2, 1),
+      note: '',
+    );
+    final savings = SavingsEntry(
+      id: 'reports-savings',
+      name: 'Emergency fund',
+      type: 'bank',
+      amount: 8000,
+      updatedAt: DateTime(2026, 6, 15),
+    );
+    secureData[SecureDataStore.emiLoansKey] = jsonEncode([emi.toJson()]);
+    secureData[SecureDataStore.collectionsKey] =
+        jsonEncode([collection.toJson()]);
+    secureData[SecureDataStore.savingsKey] = jsonEncode([savings.toJson()]);
+
+    await tester.pumpWidget(const KadanKanakkuApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Reports'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Account mix'), findsOneWidget);
+    expect(find.text('Portfolio allocation'), findsOneWidget);
+    expect(find.text('Interest overview'), findsOneWidget);
+    expect(find.text('EMI loans'), findsOneWidget);
+    expect(find.text('Collections'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('dashboard separates receivable and payable interest',
       (tester) async {
     SharedPreferences.setMockInitialValues({});
@@ -569,6 +652,67 @@ void main() {
     expect(find.text('Arun'), findsOneWidget);
     expect(find.text('Monthly EMI'), findsOneWidget);
 
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('Tamil dashboard renders with large text', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'kadan-kanakku-language': 'ta',
+    });
+    tester.binding.platformDispatcher.textScaleFactorTestValue = 1.8;
+    addTearDown(
+        tester.binding.platformDispatcher.clearTextScaleFactorTestValue);
+    final loan = Loan(
+      id: 'large-text-loan',
+      direction: 'given',
+      person: 'குமார்',
+      principal: 12500,
+      rate: 12,
+      dueDay: 5,
+      startDate: DateTime(2026, 1, 1),
+      note: '',
+      payments: const [],
+    );
+    secureData[SecureDataStore.loansKey] = jsonEncode([loan.toJson()]);
+
+    await tester.pumpWidget(const KadanKanakkuApp());
+    await tester.pumpAndSettle();
+
+    expect(find.text('நிகர சொத்து'), findsOneWidget);
+    expect(find.text('கவனம் தேவை'), findsOneWidget);
+    expect(find.text('பண நிலை'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('dark theme applies to the dashboard', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'kadan-kanakku-dark-mode': true,
+    });
+    await tester.pumpWidget(const KadanKanakkuApp());
+    await tester.pumpAndSettle();
+
+    expect(find.text('Net worth'), findsOneWidget);
+    expect(
+      Theme.of(tester.element(find.text('Net worth'))).brightness,
+      Brightness.dark,
+    );
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('tablet layout uses a navigation rail', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.binding.setSurfaceSize(const Size(1200, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(const KadanKanakkuApp());
+    await tester.pumpAndSettle();
+
+    expect(find.byType(NavigationRail), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.text('Net worth'), findsOneWidget);
     await tester.pump(const Duration(seconds: 4));
     await tester.pumpAndSettle();
   });

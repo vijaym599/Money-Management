@@ -7,6 +7,7 @@ class _SavingsPage extends StatefulWidget {
     required this.onAdd,
     required this.onEdit,
     required this.onDelete,
+    required this.onUpdateAmount,
   });
 
   final List<SavingsEntry> savings;
@@ -14,6 +15,7 @@ class _SavingsPage extends StatefulWidget {
   final VoidCallback onAdd;
   final ValueChanged<SavingsEntry> onEdit;
   final ValueChanged<SavingsEntry> onDelete;
+  final Future<void> Function(SavingsEntry entry, double amount) onUpdateAmount;
 
   @override
   State<_SavingsPage> createState() => _SavingsPageState();
@@ -25,6 +27,67 @@ class _SavingsPageState extends State<_SavingsPage> {
   String _sort = 'recent';
 
   String _tr(String tamil, String english) => widget.isTamil ? tamil : english;
+
+  Future<void> _updateAmount(BuildContext context, SavingsEntry entry) async {
+    final controller = TextEditingController(
+      text: entry.amount % 1 == 0
+          ? entry.amount.toStringAsFixed(0)
+          : entry.amount.toStringAsFixed(2),
+    );
+    final formKey = GlobalKey<FormState>();
+    final result = await showDialog<double>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(_tr('தொகையைப் புதுப்பி', 'Update amount')),
+        content: Form(
+          key: formKey,
+          child: TextFormField(
+            controller: controller,
+            autofocus: true,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(
+              labelText: _tr('புதிய தொகை (₹)', 'New amount (₹)'),
+              prefixIcon: const Icon(Icons.currency_rupee_rounded),
+            ),
+            validator: (value) {
+              final amount = double.tryParse(value?.trim() ?? '');
+              return amount == null || !amount.isFinite || amount < 0
+                  ? _tr('சரியான தொகையை உள்ளிடவும்', 'Enter a valid amount')
+                  : null;
+            },
+            onFieldSubmitted: (_) {
+              if (formKey.currentState!.validate()) {
+                Navigator.pop(
+                  dialogContext,
+                  double.parse(controller.text.trim()),
+                );
+              }
+            },
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(_tr('ரத்து', 'Cancel')),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (formKey.currentState!.validate()) {
+                Navigator.pop(
+                  dialogContext,
+                  double.parse(controller.text.trim()),
+                );
+              }
+            },
+            child: Text(_tr('சேமி', 'Save')),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (result == null) return;
+    await widget.onUpdateAmount(entry, result);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -279,6 +342,7 @@ class _SavingsPageState extends State<_SavingsPage> {
                 isTamil: isTamil,
                 onEdit: () => onEdit(entry),
                 onDelete: () => onDelete(entry),
+                onUpdateAmount: () => _updateAmount(context, entry),
               ),
           const SizedBox(height: 100),
         ],
@@ -293,12 +357,14 @@ class _SavingsEntryCard extends StatelessWidget {
     required this.isTamil,
     required this.onEdit,
     required this.onDelete,
+    required this.onUpdateAmount,
   });
 
   final SavingsEntry entry;
   final bool isTamil;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
+  final VoidCallback onUpdateAmount;
 
   String _tr(String tamil, String english) => isTamil ? tamil : english;
 
@@ -343,10 +409,19 @@ class _SavingsEntryCard extends StatelessWidget {
                 PopupMenuButton<String>(
                   tooltip: _tr('மேலும்', 'More'),
                   onSelected: (value) {
+                    if (value == 'amount') onUpdateAmount();
                     if (value == 'edit') onEdit();
                     if (value == 'delete') onDelete();
                   },
                   itemBuilder: (_) => [
+                    PopupMenuItem(
+                      value: 'amount',
+                      child: ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.edit_note_rounded),
+                        title: Text(_tr('தொகை புதுப்பி', 'Update amount')),
+                      ),
+                    ),
                     PopupMenuItem(
                       value: 'edit',
                       child: ListTile(
@@ -368,9 +443,36 @@ class _SavingsEntryCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 16),
-            Text(
-              _money(context, entry.amount),
-              style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w800),
+            Tooltip(
+              message: _tr(
+                'தொகையைப் புதுப்பிக்க தட்டவும்',
+                'Tap the amount to update it',
+              ),
+              child: InkWell(
+                onTap: onUpdateAmount,
+                borderRadius: BorderRadius.circular(10),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        _money(context, entry.amount),
+                        style: const TextStyle(
+                          fontSize: 23,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Icon(
+                        Icons.edit_note_rounded,
+                        size: 20,
+                        color: color.withValues(alpha: .8),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
             if (entry.targetAmount != null) ...[
               const SizedBox(height: 12),
@@ -430,6 +532,11 @@ String _savingsTypeLabel(String type, bool isTamil) => switch (type) {
       'fixed_deposit' => isTamil ? 'நிலையான வைப்பு' : 'Fixed deposit',
       'recurring_deposit' => isTamil ? 'தொடர் வைப்பு' : 'Recurring deposit',
       'digital_wallet' => isTamil ? 'டிஜிட்டல் வாலெட்' : 'Digital wallet',
+      'gold' => isTamil ? 'தங்கம்' : 'Gold',
+      'chit_fund' => isTamil ? 'சிட்டு ஃபண்ட்' : 'Chit fund',
+      'post_office' => isTamil ? 'தபால் அலுவலகம்' : 'Post office',
+      'mutual_fund' => isTamil ? 'மியூச்சுவல் ஃபண்ட்' : 'Mutual fund',
+      'property' => isTamil ? 'சொத்து' : 'Property',
       _ => isTamil ? 'மற்றவை' : 'Other',
     };
 
@@ -439,6 +546,11 @@ IconData _savingsTypeIcon(String type) => switch (type) {
       'fixed_deposit' => Icons.lock_clock_outlined,
       'recurring_deposit' => Icons.autorenew_rounded,
       'digital_wallet' => Icons.account_balance_wallet_outlined,
+      'gold' => Icons.workspace_premium_outlined,
+      'chit_fund' => Icons.diversity_3_outlined,
+      'post_office' => Icons.local_post_office_outlined,
+      'mutual_fund' => Icons.show_chart_rounded,
+      'property' => Icons.home_work_outlined,
       _ => Icons.savings_outlined,
     };
 
@@ -448,5 +560,10 @@ Color _savingsTypeColor(String type) => switch (type) {
       'fixed_deposit' => const Color(0xFF7E57C2),
       'recurring_deposit' => const Color(0xFF00838F),
       'digital_wallet' => _warning,
+      'gold' => const Color(0xFFB8860B),
+      'chit_fund' => const Color(0xFF8E24AA),
+      'post_office' => const Color(0xFFD32F2F),
+      'mutual_fund' => const Color(0xFF00897B),
+      'property' => const Color(0xFF5D4037),
       _ => const Color(0xFF607D8B),
     };

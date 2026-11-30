@@ -9,9 +9,11 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'amount_privacy.dart';
 import 'collection_models.dart';
+import 'dashboard_snapshot.dart';
 import 'emi_models.dart';
 import 'models.dart';
 
+part 'dashboard_widgets.dart';
 part 'savings_page.dart';
 
 const _brandBlue = Color(0xFF7B2CF3);
@@ -136,6 +138,7 @@ class PremiumAppShell extends StatefulWidget {
     required this.onAddSavings,
     required this.onEditSavings,
     required this.onDeleteSavings,
+    required this.onUpdateSavingsAmount,
     required this.onDetails,
     required this.onLanguageChanged,
     required this.onThemeChanged,
@@ -186,6 +189,8 @@ class PremiumAppShell extends StatefulWidget {
   final VoidCallback onAddSavings;
   final ValueChanged<SavingsEntry> onEditSavings;
   final ValueChanged<SavingsEntry> onDeleteSavings;
+  final Future<void> Function(SavingsEntry entry, double amount)
+      onUpdateSavingsAmount;
   final void Function(BuildContext context, Loan loan) onDetails;
   final ValueChanged<String> onLanguageChanged;
   final ValueChanged<bool> onThemeChanged;
@@ -207,6 +212,8 @@ class _PremiumAppShellState extends State<PremiumAppShell> {
   late final PageController _pageController;
   late int _currentPage;
   int? _navigationTarget;
+  String _loansFilter = 'all';
+  int _loansFilterVersion = 0;
 
   String _tr(String ta, String en) => widget.isTamil ? ta : en;
 
@@ -255,6 +262,14 @@ class _PremiumAppShellState extends State<PremiumAppShell> {
     setState(() => _currentPage = page);
     widget.onPageChanged(page);
     if (_navigationTarget == page) _navigationTarget = null;
+  }
+
+  void _openLoansWithFilter(String filter) {
+    setState(() {
+      _loansFilter = filter;
+      _loansFilterVersion++;
+    });
+    _animateToPage(1);
   }
 
   Future<void> _chooseLoanType() async {
@@ -369,6 +384,7 @@ class _PremiumAppShellState extends State<PremiumAppShell> {
     final onAddSavings = widget.onAddSavings;
     final onEditSavings = widget.onEditSavings;
     final onDeleteSavings = widget.onDeleteSavings;
+    final onUpdateSavingsAmount = widget.onUpdateSavingsAmount;
     final onDetails = widget.onDetails;
     final onLanguageChanged = widget.onLanguageChanged;
     final onThemeChanged = widget.onThemeChanged;
@@ -383,23 +399,30 @@ class _PremiumAppShellState extends State<PremiumAppShell> {
     final onBackup = widget.onBackup;
     final pages = <Widget>[
       _DashboardPage(
-        loans: activeLoans,
-        emiLoans: emiLoans.where((loan) => !loan.isClosed).toList(),
-        collectionLoans:
-            collectionLoans.where((loan) => !loan.isClosed).toList(),
-        savingsTotal:
-            savings.fold<double>(0, (sum, entry) => sum + entry.amount),
+        loans: loans,
+        emiLoans: emiLoans,
+        collectionLoans: collectionLoans,
+        savings: savings,
         isTamil: isTamil,
         profileName: profileName,
         loadError: loadError,
         onAddLoan: onAddLoan,
+        onAddEmiLoan: onAddEmiLoan,
+        onAddCollectionLoan: onAddCollectionLoan,
         onEditLoan: onEditLoan,
         onPayment: onPayment,
+        onEmiPayment: onEmiPayment,
+        onCollectionPayment: onCollectionPayment,
         onEditPhone: onEditPhone,
         onSharePdf: onSharePdf,
         onDetails: onDetails,
+        onEmiDetails: onEmiDetails,
+        onCollectionDetails: onCollectionDetails,
         onOpenLoans: () => _animateToPage(1),
         onOpenPeople: () => _animateToPage(2),
+        onOpenSavings: () => _animateToPage(3),
+        onOpenReports: () => _animateToPage(4),
+        onOpenLoansFilter: _openLoansWithFilter,
         onBackup: onBackup,
       ),
       _LoansPage(
@@ -427,15 +450,22 @@ class _PremiumAppShellState extends State<PremiumAppShell> {
         onDetails: onDetails,
         onEmiDetails: onEmiDetails,
         onCollectionDetails: onCollectionDetails,
+        initialFilter: _loansFilter,
+        filterVersion: _loansFilterVersion,
       ),
       _PeoplePage(
         loans: activeLoans,
+        emiLoans: emiLoans.where((loan) => !loan.isClosed).toList(),
+        collectionLoans:
+            collectionLoans.where((loan) => !loan.isClosed).toList(),
         isTamil: isTamil,
         onEditLoan: onEditLoan,
         onPayment: onPayment,
         onEditPhone: onEditPhone,
         onSharePdf: onSharePdf,
         onDetails: onDetails,
+        onEmiDetails: onEmiDetails,
+        onCollectionDetails: onCollectionDetails,
       ),
       _SavingsPage(
         savings: savings,
@@ -443,8 +473,15 @@ class _PremiumAppShellState extends State<PremiumAppShell> {
         onAdd: onAddSavings,
         onEdit: onEditSavings,
         onDelete: onDeleteSavings,
+        onUpdateAmount: onUpdateSavingsAmount,
       ),
-      _ReportsPage(loans: loans, isTamil: isTamil),
+      _ReportsPage(
+        loans: loans,
+        emiLoans: emiLoans,
+        collectionLoans: collectionLoans,
+        savings: savings,
+        isTamil: isTamil,
+      ),
       _ProfilePage(
         loans: loans,
         isTamil: isTamil,
@@ -533,64 +570,141 @@ class _DashboardPage extends StatelessWidget {
     required this.loans,
     required this.emiLoans,
     required this.collectionLoans,
-    required this.savingsTotal,
+    required this.savings,
     required this.isTamil,
     required this.profileName,
     required this.loadError,
     required this.onAddLoan,
+    required this.onAddEmiLoan,
+    required this.onAddCollectionLoan,
     required this.onEditLoan,
     required this.onPayment,
+    required this.onEmiPayment,
+    required this.onCollectionPayment,
     required this.onEditPhone,
     required this.onSharePdf,
     required this.onDetails,
+    required this.onEmiDetails,
+    required this.onCollectionDetails,
     required this.onOpenLoans,
     required this.onOpenPeople,
+    required this.onOpenSavings,
+    required this.onOpenReports,
+    required this.onOpenLoansFilter,
     required this.onBackup,
   });
 
   final List<Loan> loans;
   final List<EmiLoan> emiLoans;
   final List<CollectionLoan> collectionLoans;
-  final double savingsTotal;
+  final List<SavingsEntry> savings;
   final bool isTamil;
   final String profileName;
   final String? loadError;
   final VoidCallback onAddLoan;
+  final VoidCallback onAddEmiLoan;
+  final VoidCallback onAddCollectionLoan;
   final ValueChanged<Loan> onEditLoan;
   final ValueChanged<Loan> onPayment;
+  final ValueChanged<EmiLoan> onEmiPayment;
+  final ValueChanged<CollectionLoan> onCollectionPayment;
   final ValueChanged<Loan> onEditPhone;
   final ValueChanged<Loan> onSharePdf;
   final void Function(BuildContext, Loan) onDetails;
+  final void Function(BuildContext, EmiLoan) onEmiDetails;
+  final void Function(BuildContext, CollectionLoan) onCollectionDetails;
   final VoidCallback onOpenLoans;
   final VoidCallback onOpenPeople;
+  final VoidCallback onOpenSavings;
+  final VoidCallback onOpenReports;
+  final ValueChanged<String> onOpenLoansFilter;
   final VoidCallback onBackup;
 
   String _tr(String ta, String en) => isTamil ? ta : en;
 
+  void _payDue(BuildContext context, DashboardDueItem item) {
+    if (item.kind == DashboardAccountKind.loan) {
+      for (final loan in loans) {
+        if (loan.id == item.accountId) {
+          onPayment(loan);
+          return;
+        }
+      }
+      return;
+    }
+    if (item.kind == DashboardAccountKind.emi) {
+      for (final loan in emiLoans) {
+        if (loan.id == item.accountId) {
+          onEmiPayment(loan);
+          return;
+        }
+      }
+      return;
+    }
+    for (final loan in collectionLoans) {
+      if (loan.id == item.accountId) {
+        onCollectionPayment(loan);
+        return;
+      }
+    }
+  }
+
+  void _openActivity(BuildContext context, DashboardActivityEntry entry) {
+    if (entry.kind == DashboardAccountKind.loan) {
+      for (final loan in loans) {
+        if (loan.id == entry.accountId) {
+          onDetails(context, loan);
+          return;
+        }
+      }
+      return;
+    }
+    if (entry.kind == DashboardAccountKind.emi) {
+      for (final loan in emiLoans) {
+        if (loan.id == entry.accountId) {
+          onEmiDetails(context, loan);
+          return;
+        }
+      }
+      return;
+    }
+    for (final loan in collectionLoans) {
+      if (loan.id == entry.accountId) {
+        onCollectionDetails(context, loan);
+        return;
+      }
+    }
+  }
+
+  void _openNextDue(BuildContext context, DashboardDueItem item) =>
+      _openActivity(
+          context,
+          DashboardActivityEntry(
+            entryId: item.key,
+            kind: item.kind,
+            accountId: item.accountId,
+            person: item.person,
+            direction: item.direction,
+            category: item.category,
+            amount: item.amount,
+            date: item.dueDate,
+          ));
+
   @override
   Widget build(BuildContext context) {
-    final now = DateTime.now();
-    final lent = loans
-        .where((loan) => loan.direction == 'given')
-        .fold<double>(0, (sum, loan) => sum + loan.outstanding);
-    final borrowed = loans
-        .where((loan) => loan.direction == 'taken')
-        .fold<double>(0, (sum, loan) => sum + loan.outstanding);
-    final receivableInterest =
-        loans.where((loan) => loan.direction == 'given').fold<double>(
-              0,
-              (sum, loan) => sum + loan.overdueInterest(today: now),
-            );
-    final payableInterest =
-        loans.where((loan) => loan.direction == 'taken').fold<double>(
-              0,
-              (sum, loan) => sum + loan.overdueInterest(today: now),
-            );
-    final dueCount =
-        loans.where((loan) => loan.overdueInterest(today: now) > .009).length;
-    final recentLoans = loans.take(3).toList();
-    final entries = _paymentEntries(loans).take(4).toList();
-    final nextDue = _nextDueFor(loans, now);
+    final snapshot = DashboardSnapshot.build(
+      loans: loans,
+      emiLoans: emiLoans,
+      collectionLoans: collectionLoans,
+      savings: savings,
+    );
+    final now = snapshot.asOf;
+    final activeLoans = loans.where((item) => !item.isClosed).toList();
+    final activeEmiLoans = emiLoans.where((item) => !item.isClosed).toList();
+    final activeCollections =
+        collectionLoans.where((item) => !item.isClosed).toList();
+    final recentLoans = activeLoans.take(3).toList();
+    final allAccountsEmpty = snapshot.activeAccountCount == 0;
 
     return _PageScroll(
       storageId: 'dashboard',
@@ -604,9 +718,8 @@ class _DashboardPage extends StatelessWidget {
             subtitle:
                 DateFormat('EEEE, d MMMM', isTamil ? 'ta' : 'en').format(now),
             trailing: _NotificationButton(
-              loans: loans,
+              snapshot: snapshot,
               isTamil: isTamil,
-              count: dueCount,
             ),
           ),
           if (loadError != null) ...[
@@ -615,103 +728,195 @@ class _DashboardPage extends StatelessWidget {
           ],
           const SizedBox(height: 20),
           _BalanceHero(
-            lent: lent,
-            borrowed: borrowed,
-            receivableInterest: receivableInterest,
-            payableInterest: payableInterest,
+            netWorth: snapshot.netWorth,
+            totalReceivable: snapshot.totalReceivable,
+            totalPayable: snapshot.totalPayable,
+            savingsTotal: snapshot.savingsTotal,
+            loanPosition: snapshot.regularNetPosition,
             isTamil: isTamil,
           ),
           Transform.translate(
             offset: const Offset(0, -18),
             child: _QuickActions(
               isTamil: isTamil,
-              hasLoans: loans.isNotEmpty,
+              hasLoans: snapshot.activeAccountCount > 0,
               onAdd: onAddLoan,
-              onPayment: () => _pickLoanForPayment(
+              onAddEmi: onAddEmiLoan,
+              onAddCollection: onAddCollectionLoan,
+              onPayment: () => _pickDashboardAccountForPayment(
                 context,
-                loans,
-                isTamil,
-                onPayment,
+                loans: activeLoans,
+                emiLoans: activeEmiLoans,
+                collectionLoans: activeCollections,
+                isTamil: isTamil,
+                onLoanPayment: onPayment,
+                onEmiPayment: onEmiPayment,
+                onCollectionPayment: onCollectionPayment,
               ),
               onCalculator: () => _showCalculator(context, isTamil),
               onBackup: onBackup,
             ),
           ),
-          const SizedBox(height: 2),
+          const SizedBox(height: 10),
+          _DashboardAttentionCard(
+            snapshot: snapshot,
+            isTamil: isTamil,
+            onPay: (item) => _payDue(context, item),
+            onViewAll: () =>
+                _showDashboardNotifications(context, snapshot, isTamil),
+          ),
+          const SizedBox(height: 18),
+          _SectionHeading(
+            title: _tr('பண நிலை', 'Money overview'),
+          ),
+          const SizedBox(height: 12),
           _ResponsiveSummaryGrid(
             children: [
               _MetricCard(
-                label: _tr('கொடுத்த நிலுவை', 'Total lent'),
-                value: _money(context, lent),
+                label: _tr('பெற வேண்டியது', 'Total receivable'),
+                value: _money(context, snapshot.totalReceivable),
                 icon: Icons.call_made_rounded,
                 color: _brandBlue,
               ),
               _MetricCard(
-                label: _tr('வாங்கிய நிலுவை', 'Total borrowed'),
-                value: _money(context, borrowed),
+                label: _tr('செலுத்த வேண்டியது', 'Total payable'),
+                value: _money(context, snapshot.totalPayable),
                 icon: Icons.call_received_rounded,
                 color: _warning,
               ),
               _MetricCard(
                 label: _tr('பெற வேண்டிய வட்டி', 'Interest to receive'),
-                value: _money(context, receivableInterest),
+                value: _money(context, snapshot.regularReceivableInterest),
                 icon: Icons.schedule_rounded,
-                color: receivableInterest > 0 ? _success : _brandBlue,
+                color: snapshot.regularReceivableInterest > 0
+                    ? _success
+                    : _brandBlue,
               ),
               _MetricCard(
                 label: _tr('செலுத்த வேண்டிய வட்டி', 'Interest to pay'),
-                value: _money(context, payableInterest),
+                value: _money(context, snapshot.regularPayableInterest),
                 icon: Icons.schedule_rounded,
-                color: payableInterest > 0 ? const Color(0xFFEF5350) : _success,
+                color: snapshot.regularPayableInterest > 0
+                    ? const Color(0xFFEF5350)
+                    : _success,
               ),
               _MetricCard(
-                label: _tr('நிகர நிலை', 'Net position'),
-                value: _money(
-                  context,
-                  lent + receivableInterest - borrowed - payableInterest,
-                ),
+                label: _tr('செயலில் உள்ள கணக்குகள்', 'Active accounts'),
+                value: '${snapshot.activeAccountCount}',
+                icon: Icons.account_balance_wallet_rounded,
+                color: _brandBlue,
+              ),
+              _MetricCard(
+                label: _tr('நிலுவை கணக்குகள்', 'Overdue accounts'),
+                value: '${snapshot.overdueAccountCount}',
+                icon: Icons.warning_amber_rounded,
+                color: snapshot.overdueAccountCount > 0
+                    ? const Color(0xFFEF5350)
+                    : _success,
+              ),
+              _MetricCard(
+                label: _tr('நிகர கடன் நிலை', 'Loan position'),
+                value: _money(context, snapshot.regularNetPosition),
                 icon: Icons.balance_rounded,
-                color: lent + receivableInterest >= borrowed + payableInterest
+                color: snapshot.regularNetPosition >= 0
                     ? _brandBlue
                     : const Color(0xFFEF5350),
               ),
               _MetricCard(
                 label: _tr('மொத்த சேமிப்பு', 'Total savings'),
-                value: _money(context, savingsTotal),
+                value: _money(context, snapshot.savingsTotal),
                 icon: Icons.savings_rounded,
                 color: _success,
               ),
             ],
           ),
-          if (emiLoans.isNotEmpty) ...[
+          const SizedBox(height: 18),
+          _SectionHeading(
+            title: _tr('கடன் வகைகள்', 'Loan categories'),
+          ),
+          const SizedBox(height: 12),
+          _ResponsiveSummaryGrid(
+            children: [
+              _LoanCategoryCard(
+                title: _tr('சாதாரண கடன்கள்', 'Normal loans'),
+                value: _money(context, snapshot.regularOutstanding),
+                caption: _tr(
+                  '${snapshot.regularCount} கடன்',
+                  '${snapshot.regularCount} ${snapshot.regularCount == 1 ? 'loan' : 'loans'}',
+                ),
+                icon: Icons.account_balance_wallet_rounded,
+                color: _brandBlue,
+                onTap: () => onOpenLoansFilter('regular'),
+              ),
+              _LoanCategoryCard(
+                title: _tr('EMI கடன்கள்', 'EMI loans'),
+                value: _money(context, snapshot.emiOutstanding),
+                caption: _tr(
+                  '${snapshot.emiCount} கடன்',
+                  '${snapshot.emiCount} ${snapshot.emiCount == 1 ? 'loan' : 'loans'}',
+                ),
+                icon: Icons.event_repeat_rounded,
+                color: const Color(0xFF3D7EFF),
+                onTap: () => onOpenLoansFilter('emi'),
+              ),
+              _LoanCategoryCard(
+                title: _tr('வட்டியில்லா கடன்கள்', 'Without interest'),
+                value: _money(context, snapshot.interestFreeOutstanding),
+                caption: _tr(
+                  '${snapshot.interestFreeCount} கடன்',
+                  '${snapshot.interestFreeCount} ${snapshot.interestFreeCount == 1 ? 'loan' : 'loans'}',
+                ),
+                icon: Icons.favorite_rounded,
+                color: _success,
+                onTap: () => onOpenLoansFilter('interest_free'),
+              ),
+              _LoanCategoryCard(
+                title: _tr('அனைத்து வகைகள்', 'All categories'),
+                value: _money(context, snapshot.totalOutstanding),
+                caption: _tr(
+                  '${snapshot.activeAccountCount} கடன்',
+                  '${snapshot.activeAccountCount} ${snapshot.activeAccountCount == 1 ? 'loan' : 'loans'}',
+                ),
+                icon: Icons.grid_view_rounded,
+                color: _warning,
+                onTap: () => onOpenLoansFilter('all'),
+              ),
+            ],
+          ),
+          if (activeEmiLoans.isNotEmpty) ...[
             const SizedBox(height: 16),
-            _EmiDashboardCard(emiLoans: emiLoans, isTamil: isTamil),
+            _EmiDashboardCard(emiLoans: activeEmiLoans, isTamil: isTamil),
           ],
-          if (collectionLoans.isNotEmpty) ...[
+          if (activeCollections.isNotEmpty) ...[
             const SizedBox(height: 16),
             _CollectionDashboardCard(
-              collectionLoans: collectionLoans,
+              collectionLoans: activeCollections,
               isTamil: isTamil,
               onOpen: onOpenLoans,
             ),
           ],
-          if (nextDue != null) ...[
+          if (snapshot.nextDue != null) ...[
             const SizedBox(height: 16),
-            _NextDueCard(
-              loan: nextDue.loan,
-              dueDate: nextDue.date,
-              amount: nextDue.amount,
+            _UnifiedNextDueCard(
+              item: snapshot.nextDue!,
               isTamil: isTamil,
+              onTap: () => _openNextDue(context, snapshot.nextDue!),
             ),
           ],
-          const SizedBox(height: 28),
+          const SizedBox(height: 24),
+          _DashboardSavingsCard(
+            entries: snapshot.topSavings,
+            isTamil: isTamil,
+            onOpen: onOpenSavings,
+          ),
+          if (snapshot.topSavings.isNotEmpty) const SizedBox(height: 24),
           _SectionHeading(
             title: _tr('சமீபத்திய கடன்கள்', 'Recent loans'),
-            action: loans.isEmpty ? null : _tr('அனைத்தும்', 'View all'),
-            onAction: loans.isEmpty ? null : onOpenLoans,
+            action: activeLoans.isEmpty ? null : _tr('அனைத்தும்', 'View all'),
+            onAction: activeLoans.isEmpty ? null : onOpenLoans,
           ),
           const SizedBox(height: 12),
-          if (loans.isEmpty)
+          if (allAccountsEmpty)
             _PremiumEmptyState(
               title: _tr('இன்னும் கடன் இல்லை', 'No loans yet'),
               subtitle: _tr(
@@ -720,6 +925,13 @@ class _DashboardPage extends StatelessWidget {
               ),
               actionLabel: _tr('கடன் சேர்க்க', 'Add a loan'),
               onAction: onAddLoan,
+            )
+          else if (activeLoans.isEmpty)
+            _InlineNotice(
+              text: _tr(
+                'சாதாரண கடன்கள் இல்லை. EMI அல்லது வசூல் கணக்குகள் கீழே உள்ளன.',
+                'No regular loans. EMI or collection accounts are shown below.',
+              ),
             )
           else
             for (final loan in recentLoans)
@@ -732,37 +944,37 @@ class _DashboardPage extends StatelessWidget {
                 onSharePdf: () => onSharePdf(loan),
                 onDetails: () => onDetails(context, loan),
               ),
-          if (entries.isNotEmpty) ...[
-            const SizedBox(height: 24),
-            _SectionHeading(
-              title: _tr('சமீபத்திய பரிவர்த்தனைகள்', 'Recent transactions'),
-              action: _tr('வரலாறு', 'History'),
-              onAction: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => _TransactionsPage(
-                    loans: loans,
-                    isTamil: isTamil,
-                  ),
+          const SizedBox(height: 24),
+          _DashboardActivityCard(
+            entries: snapshot.recentActivity,
+            isTamil: isTamil,
+            onTap: (entry) => _openActivity(context, entry),
+            onViewAll: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => _DashboardActivityPage(
+                  entries: snapshot.recentActivity,
+                  isTamil: isTamil,
+                  onTap: (entry) => _openActivity(context, entry),
                 ),
               ),
             ),
-            const SizedBox(height: 12),
-            _SurfaceCard(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Column(
-                children: [
-                  for (var i = 0; i < entries.length; i++) ...[
-                    _TransactionTile(
-                      entry: entries[i],
-                      isTamil: isTamil,
-                    ),
-                    if (i < entries.length - 1)
-                      const Divider(height: 1, indent: 64),
-                  ],
-                ],
+          ),
+          const SizedBox(height: 16),
+          _SectionHeading(
+            title: _tr('முழு பகுப்பாய்வு', 'Full analytics'),
+            action: _tr('அறிக்கையைக் காண்க', 'Open reports'),
+            onAction: onOpenReports,
+          ),
+          const SizedBox(height: 12),
+          _SurfaceCard(
+            child: Text(
+              _tr(
+                'மாத வருமானம், வட்டி வசூல் விகிதம், மீட்பு மற்றும் காலப் பகுப்பு ஆகியவற்றை அறிக்கைப் பக்கத்தில் காண்க.',
+                'View monthly trends, collection rate, recovery and aging in the reports page.',
               ),
+              style: Theme.of(context).textTheme.bodyMedium,
             ),
-          ],
+          ),
           const SizedBox(height: 100),
         ],
       ),
@@ -796,12 +1008,16 @@ class _LoansPage extends StatefulWidget {
     required this.onDetails,
     required this.onEmiDetails,
     required this.onCollectionDetails,
+    this.initialFilter = 'all',
+    this.filterVersion = 0,
   });
 
   final List<Loan> loans;
   final List<EmiLoan> emiLoans;
   final List<CollectionLoan> collectionLoans;
   final bool isTamil;
+  final String initialFilter;
+  final int filterVersion;
   final VoidCallback onAddLoan;
   final VoidCallback onAddEmiLoan;
   final VoidCallback onAddCollectionLoan;
@@ -838,6 +1054,20 @@ class _LoansPageState extends State<_LoansPage>
   bool get wantKeepAlive => true;
 
   @override
+  void initState() {
+    super.initState();
+    _filter = widget.initialFilter;
+  }
+
+  @override
+  void didUpdateWidget(covariant _LoansPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.filterVersion != oldWidget.filterVersion) {
+      setState(() => _filter = widget.initialFilter);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     super.build(context);
     final activeCount = widget.loans.where((loan) => !loan.isClosed).length +
@@ -848,6 +1078,7 @@ class _LoansPageState extends State<_LoansPage>
         widget.collectionLoans.where((loan) => loan.isClosed).length;
     final shown = widget.loans.where((loan) {
       final directionMatches = switch (_filter) {
+        'regular' => !loan.isClosed && loan.rate > 0,
         'given' => !loan.isClosed && loan.direction == 'given' && loan.rate > 0,
         'taken' => !loan.isClosed && loan.direction == 'taken',
         'interest_free' =>
@@ -936,6 +1167,11 @@ class _LoansPageState extends State<_LoansPage>
                   value: 'collection',
                   label: Text(_tr('வசூல்', 'Collection')),
                   icon: const Icon(Icons.autorenew_rounded),
+                ),
+                ButtonSegment(
+                  value: 'regular',
+                  label: Text(_tr('சாதாரண', 'Regular')),
+                  icon: const Icon(Icons.account_balance_wallet_outlined),
                 ),
               ],
               selected: {_filter},
@@ -1043,32 +1279,198 @@ class _LoansPageState extends State<_LoansPage>
 class _PeoplePage extends StatelessWidget {
   const _PeoplePage({
     required this.loans,
+    required this.emiLoans,
+    required this.collectionLoans,
     required this.isTamil,
     required this.onEditLoan,
     required this.onPayment,
     required this.onEditPhone,
     required this.onSharePdf,
     required this.onDetails,
+    required this.onEmiDetails,
+    required this.onCollectionDetails,
   });
 
   final List<Loan> loans;
+  final List<EmiLoan> emiLoans;
+  final List<CollectionLoan> collectionLoans;
   final bool isTamil;
   final ValueChanged<Loan> onEditLoan;
   final ValueChanged<Loan> onPayment;
   final ValueChanged<Loan> onEditPhone;
   final ValueChanged<Loan> onSharePdf;
   final void Function(BuildContext, Loan) onDetails;
+  final void Function(BuildContext, EmiLoan) onEmiDetails;
+  final void Function(BuildContext, CollectionLoan) onCollectionDetails;
 
   String _tr(String ta, String en) => isTamil ? ta : en;
 
+  List<MapEntry<String, T>> _sorted<T>(Map<String, T> grouped) =>
+      grouped.entries.toList()
+        ..sort((a, b) => a.key.toLowerCase().compareTo(b.key.toLowerCase()));
+
+  List<Widget> _regularTiles(
+    BuildContext context,
+    Map<String, List<Loan>> grouped,
+  ) {
+    final people = _sorted(grouped);
+    return [
+      for (var i = 0; i < people.length; i++) ...[
+        _PersonTile(
+          name: people[i].key,
+          loans: people[i].value,
+          isTamil: isTamil,
+          onTap: () {
+            final personLoans = people[i].value;
+            if (personLoans.length == 1) {
+              // Most people have one account. Open it directly so
+              // People -> loan details is a two-screen flow.
+              onDetails(context, personLoans.single);
+              return;
+            }
+            _showPersonDetails(
+              context,
+              people[i].key,
+              personLoans,
+              isTamil,
+              onEditLoan,
+              onPayment,
+              onEditPhone,
+              onSharePdf,
+              onDetails,
+            );
+          },
+        ),
+        if (i < people.length - 1) const Divider(height: 1, indent: 72),
+      ],
+    ];
+  }
+
+  List<Widget> _emiTiles(
+    BuildContext context,
+    Map<String, List<EmiLoan>> grouped,
+  ) {
+    final people = _sorted(grouped);
+    return [
+      for (var i = 0; i < people.length; i++) ...[
+        _CategoryPersonTile(
+          name: people[i].key,
+          color: const Color(0xFF3D7EFF),
+          caption: _tr(
+            '${people[i].value.length} EMI கடன்',
+            '${people[i].value.length} EMI ${people[i].value.length == 1 ? 'loan' : 'loans'}',
+          ),
+          amount: _money(
+            context,
+            people[i].value.fold<double>(
+                  0,
+                  (sum, loan) => sum + loan.outstandingBalance,
+                ),
+          ),
+          onTap: () {
+            final personLoans = people[i].value;
+            if (personLoans.length == 1) {
+              onEmiDetails(context, personLoans.single);
+              return;
+            }
+            _showPersonLoanPicker(
+              context,
+              title: people[i].key,
+              isTamil: isTamil,
+              options: [
+                for (final loan in personLoans)
+                  _PersonLoanOption(
+                    title: _money(context, loan.outstandingBalance),
+                    subtitle: _tr(
+                      'மாத தவணை ${_money(context, loan.monthlyEmi)}',
+                      'EMI ${_money(context, loan.monthlyEmi)} / month',
+                    ),
+                    onTap: () => onEmiDetails(context, loan),
+                  ),
+              ],
+            );
+          },
+        ),
+        if (i < people.length - 1) const Divider(height: 1, indent: 72),
+      ],
+    ];
+  }
+
+  List<Widget> _collectionTiles(
+    BuildContext context,
+    Map<String, List<CollectionLoan>> grouped,
+    DateTime now,
+  ) {
+    final people = _sorted(grouped);
+    return [
+      for (var i = 0; i < people.length; i++) ...[
+        _CategoryPersonTile(
+          name: people[i].key,
+          color: _warning,
+          caption: _tr(
+            '${people[i].value.length} வசூல் கடன்',
+            '${people[i].value.length} collection ${people[i].value.length == 1 ? 'loan' : 'loans'}',
+          ),
+          amount: _money(
+            context,
+            people[i].value.fold<double>(
+                  0,
+                  (sum, loan) => sum + loan.settlementOutstanding(today: now),
+                ),
+          ),
+          onTap: () {
+            final personLoans = people[i].value;
+            if (personLoans.length == 1) {
+              onCollectionDetails(context, personLoans.single);
+              return;
+            }
+            _showPersonLoanPicker(
+              context,
+              title: people[i].key,
+              isTamil: isTamil,
+              options: [
+                for (final loan in personLoans)
+                  _PersonLoanOption(
+                    title: _money(
+                      context,
+                      loan.settlementOutstanding(today: now),
+                    ),
+                    subtitle: _collectionTypeText(loan, isTamil),
+                    onTap: () => onCollectionDetails(context, loan),
+                  ),
+              ],
+            );
+          },
+        ),
+        if (i < people.length - 1) const Divider(height: 1, indent: 72),
+      ],
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
-    final grouped = <String, List<Loan>>{};
+    final now = DateTime.now();
+    final normal = <String, List<Loan>>{};
+    final interestFree = <String, List<Loan>>{};
     for (final loan in loans) {
-      grouped.putIfAbsent(loan.person, () => []).add(loan);
+      final bucket = loan.rate > 0 ? normal : interestFree;
+      bucket.putIfAbsent(loan.person, () => []).add(loan);
     }
-    final people = grouped.entries.toList()
-      ..sort((a, b) => a.key.toLowerCase().compareTo(b.key.toLowerCase()));
+    final emi = <String, List<EmiLoan>>{};
+    for (final loan in emiLoans) {
+      emi.putIfAbsent(loan.person, () => []).add(loan);
+    }
+    final collection = <String, List<CollectionLoan>>{};
+    for (final loan in collectionLoans) {
+      collection.putIfAbsent(loan.person, () => []).add(loan);
+    }
+    final peopleNames = <String>{
+      ...normal.keys,
+      ...interestFree.keys,
+      ...emi.keys,
+      ...collection.keys,
+    };
+    final hasPeople = peopleNames.isNotEmpty;
 
     return _PageScroll(
       storageId: 'people',
@@ -1078,12 +1480,12 @@ class _PeoplePage extends StatelessWidget {
           _TopHeader(
             title: _tr('நபர்கள்', 'People'),
             subtitle: _tr(
-              '${people.length} தொடர்புகள்',
-              '${people.length} financial contacts',
+              '${peopleNames.length} தொடர்புகள்',
+              '${peopleNames.length} financial contacts',
             ),
           ),
           const SizedBox(height: 22),
-          if (people.isEmpty)
+          if (!hasPeople)
             _PremiumEmptyState(
               title: _tr('நபர்கள் இல்லை', 'No people yet'),
               subtitle: _tr(
@@ -1091,43 +1493,65 @@ class _PeoplePage extends StatelessWidget {
                 'People appear here automatically when you add loans.',
               ),
             )
-          else
-            _SurfaceCard(
-              padding: EdgeInsets.zero,
-              child: Column(
-                children: [
-                  for (var i = 0; i < people.length; i++) ...[
-                    _PersonTile(
-                      name: people[i].key,
-                      loans: people[i].value,
-                      isTamil: isTamil,
-                      onTap: () {
-                        final personLoans = people[i].value;
-                        if (personLoans.length == 1) {
-                          // Most people have one account. Open it directly so
-                          // People -> loan details is a two-screen flow.
-                          onDetails(context, personLoans.single);
-                          return;
-                        }
-                        _showPersonDetails(
-                          context,
-                          people[i].key,
-                          personLoans,
-                          isTamil,
-                          onEditLoan,
-                          onPayment,
-                          onEditPhone,
-                          onSharePdf,
-                          onDetails,
-                        );
-                      },
-                    ),
-                    if (i < people.length - 1)
-                      const Divider(height: 1, indent: 72),
-                  ],
-                ],
+          else ...[
+            if (normal.isNotEmpty) ...[
+              _PeopleSectionHeader(
+                title: _tr('சாதாரண கடன்கள்', 'Normal loans'),
+                icon: Icons.account_balance_wallet_rounded,
+                color: _brandBlue,
+                count: normal.length,
               ),
-            ),
+              const SizedBox(height: 10),
+              _SurfaceCard(
+                padding: EdgeInsets.zero,
+                child: Column(children: _regularTiles(context, normal)),
+              ),
+              const SizedBox(height: 22),
+            ],
+            if (emi.isNotEmpty) ...[
+              _PeopleSectionHeader(
+                title: _tr('EMI கடன்கள்', 'EMI loans'),
+                icon: Icons.event_repeat_rounded,
+                color: const Color(0xFF3D7EFF),
+                count: emi.length,
+              ),
+              const SizedBox(height: 10),
+              _SurfaceCard(
+                padding: EdgeInsets.zero,
+                child: Column(children: _emiTiles(context, emi)),
+              ),
+              const SizedBox(height: 22),
+            ],
+            if (interestFree.isNotEmpty) ...[
+              _PeopleSectionHeader(
+                title: _tr('வட்டி இல்லாத கடன்கள்', 'No-interest loans'),
+                icon: Icons.favorite_rounded,
+                color: _success,
+                count: interestFree.length,
+              ),
+              const SizedBox(height: 10),
+              _SurfaceCard(
+                padding: EdgeInsets.zero,
+                child: Column(children: _regularTiles(context, interestFree)),
+              ),
+              const SizedBox(height: 22),
+            ],
+            if (collection.isNotEmpty) ...[
+              _PeopleSectionHeader(
+                title: _tr('வசூல் கடன்கள்', 'Collection loans'),
+                icon: Icons.autorenew_rounded,
+                color: _warning,
+                count: collection.length,
+              ),
+              const SizedBox(height: 10),
+              _SurfaceCard(
+                padding: EdgeInsets.zero,
+                child: Column(
+                    children: _collectionTiles(context, collection, now)),
+              ),
+              const SizedBox(height: 22),
+            ],
+          ],
           const SizedBox(height: 100),
         ],
       ),
@@ -1135,33 +1559,206 @@ class _PeoplePage extends StatelessWidget {
   }
 }
 
+class _PeopleSectionHeader extends StatelessWidget {
+  const _PeopleSectionHeader({
+    required this.title,
+    required this.icon,
+    required this.color,
+    required this.count,
+  });
+
+  final String title;
+  final IconData icon;
+  final Color color;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) => Row(
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: .14),
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: Icon(icon, size: 18, color: color),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              title,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: .12),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Text(
+              '$count',
+              style: TextStyle(
+                color: color,
+                fontWeight: FontWeight.w800,
+                fontSize: 12,
+              ),
+            ),
+          ),
+        ],
+      );
+}
+
+class _CategoryPersonTile extends StatelessWidget {
+  const _CategoryPersonTile({
+    required this.name,
+    required this.caption,
+    required this.amount,
+    required this.color,
+    required this.onTap,
+  });
+
+  final String name;
+  final String caption;
+  final String amount;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+        leading: CircleAvatar(
+          backgroundColor: color.withValues(alpha: .12),
+          child: Text(
+            _initial(name),
+            style: TextStyle(color: color, fontWeight: FontWeight.w800),
+          ),
+        ),
+        title: Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
+        subtitle: Text(caption),
+        trailing: Text(
+          amount,
+          style: TextStyle(color: color, fontWeight: FontWeight.w700),
+        ),
+        onTap: onTap,
+      );
+}
+
+class _PersonLoanOption {
+  const _PersonLoanOption({
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+}
+
+Future<void> _showPersonLoanPicker(
+  BuildContext context, {
+  required String title,
+  required bool isTamil,
+  required List<_PersonLoanOption> options,
+}) =>
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * .7,
+          ),
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+            children: [
+              Text(
+                title,
+                style: Theme.of(context)
+                    .textTheme
+                    .titleLarge
+                    ?.copyWith(fontWeight: FontWeight.w800),
+              ),
+              Text(
+                isTamil ? 'கணக்கைத் தேர்ந்தெடுக்கவும்' : 'Choose an account',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+              ),
+              const SizedBox(height: 10),
+              for (final option in options)
+                ListTile(
+                  leading: CircleAvatar(
+                    backgroundColor: _softBlue,
+                    child: Text(
+                      _initial(title),
+                      style: const TextStyle(
+                        color: _brandBlue,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  title: Text(
+                    option.title,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  subtitle: Text(option.subtitle),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    option.onTap();
+                  },
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+
 class _ReportsPage extends StatelessWidget {
-  const _ReportsPage({required this.loans, required this.isTamil});
+  const _ReportsPage({
+    required this.loans,
+    required this.emiLoans,
+    required this.collectionLoans,
+    required this.savings,
+    required this.isTamil,
+  });
 
   final List<Loan> loans;
+  final List<EmiLoan> emiLoans;
+  final List<CollectionLoan> collectionLoans;
+  final List<SavingsEntry> savings;
   final bool isTamil;
 
   String _tr(String ta, String en) => isTamil ? ta : en;
 
   @override
   Widget build(BuildContext context) {
-    final lent = loans
-        .where((loan) => loan.direction == 'given')
-        .fold<double>(0, (sum, loan) => sum + loan.outstanding);
-    final borrowed = loans
-        .where((loan) => loan.direction == 'taken')
-        .fold<double>(0, (sum, loan) => sum + loan.outstanding);
-    final earned = loans
-        .where((loan) => loan.direction == 'given')
-        .expand((loan) => loan.payments)
-        .where((payment) => payment.type == 'interest')
-        .fold<double>(0, (sum, payment) => sum + payment.amount);
-    final paid = loans
-        .where((loan) => loan.direction == 'taken')
-        .expand((loan) => loan.payments)
-        .where((payment) => payment.type == 'interest')
-        .fold<double>(0, (sum, payment) => sum + payment.amount);
-    final monthly = _monthlyInterest(loans, isTamil);
+    final report = ReportsSnapshot.build(
+      loans: loans,
+      emiLoans: emiLoans,
+      collectionLoans: collectionLoans,
+      savings: savings,
+    );
+    final monthly = report.monthlyActivity
+        .map(
+          (month) => _MonthReport(
+            label: DateFormat('MMM', isTamil ? 'ta' : 'en').format(month.month),
+            earned: month.earned,
+            paid: month.paid,
+          ),
+        )
+        .toList();
+    final hasData = loans.isNotEmpty ||
+        emiLoans.isNotEmpty ||
+        collectionLoans.isNotEmpty ||
+        savings.isNotEmpty;
 
     return _PageScroll(
       storageId: 'reports',
@@ -1174,28 +1771,29 @@ class _ReportsPage extends StatelessWidget {
                 'A clear view of your financial position'),
           ),
           const SizedBox(height: 22),
-          if (loans.isEmpty)
+          if (!hasData)
             _PremiumEmptyState(
               title: _tr('அறிக்கை தரவு இல்லை', 'No report data yet'),
               subtitle: _tr(
-                'உண்மையான கடன் மற்றும் செலுத்தல் பதிவுகள் சேர்ந்ததும் அறிக்கைகள் தோன்றும்.',
-                'Reports appear when real loans and payments are recorded.',
+                'கடன், EMI, கலெக்ஷன் மற்றும் சேமிப்பு பதிவுகள் சேர்ந்ததும் அறிக்கைகள் தோன்றும்.',
+                'Reports appear when loans, EMIs, collections or savings are recorded.',
               ),
             )
           else ...[
             _MonthlyChartCard(months: monthly, isTamil: isTamil),
             const SizedBox(height: 18),
+            _AccountMixCard(report: report, isTamil: isTamil),
+            const SizedBox(height: 18),
             LayoutBuilder(
               builder: (context, constraints) {
                 final wide = constraints.maxWidth >= 680;
                 final allocation = _AllocationCard(
-                  lent: lent,
-                  borrowed: borrowed,
+                  lent: report.lent,
+                  borrowed: report.borrowed,
                   isTamil: isTamil,
                 );
                 final interest = _InterestOverviewCard(
-                  earned: earned,
-                  paid: paid,
+                  report: report,
                   isTamil: isTamil,
                 );
                 return wide
@@ -1217,7 +1815,7 @@ class _ReportsPage extends StatelessWidget {
               },
             ),
             const SizedBox(height: 18),
-            _AdvancedAnalyticsCard(loans: loans, isTamil: isTamil),
+            _AdvancedAnalyticsCard(report: report, isTamil: isTamil),
           ],
           const SizedBox(height: 100),
         ],
@@ -1228,69 +1826,17 @@ class _ReportsPage extends StatelessWidget {
 
 class _AdvancedAnalyticsCard extends StatelessWidget {
   const _AdvancedAnalyticsCard({
-    required this.loans,
+    required this.report,
     required this.isTamil,
   });
 
-  final List<Loan> loans;
+  final ReportsSnapshot report;
   final bool isTamil;
 
   String _tr(String ta, String en) => isTamil ? ta : en;
 
   @override
   Widget build(BuildContext context) {
-    final now = DateTime.now();
-    final given = loans.where((loan) => loan.direction == 'given').toList();
-    final interestCollected = given
-        .expand((loan) => loan.payments)
-        .where((payment) => payment.type == 'interest')
-        .fold<double>(0, (sum, payment) => sum + payment.amount);
-    final interestOverdue = given.fold<double>(
-      0,
-      (sum, loan) => sum + loan.overdueInterest(today: now),
-    );
-    final collectionBase = interestCollected + interestOverdue;
-    final collectionRate = collectionBase <= .009
-        ? 100.0
-        : interestCollected / collectionBase * 100;
-    final originalPrincipal =
-        given.fold<double>(0, (sum, loan) => sum + loan.principal);
-    final principalOutstanding =
-        given.fold<double>(0, (sum, loan) => sum + loan.outstanding);
-    final principalRecovery = originalPrincipal <= .009
-        ? 0.0
-        : (originalPrincipal - principalOutstanding) / originalPrincipal * 100;
-    final overdueAccounts =
-        given.where((loan) => loan.overdueInterest(today: now) > .009).length;
-
-    var age30 = 0.0;
-    var age60 = 0.0;
-    var age90 = 0.0;
-    for (final loan in given) {
-      for (final month in loan.monthsThrough(now)) {
-        final status = loan.statusFor(month, today: now);
-        if (!status.isDue) continue;
-        if (status.overdueDays <= 30) {
-          age30 += status.remaining;
-        } else if (status.overdueDays <= 60) {
-          age60 += status.remaining;
-        } else {
-          age90 += status.remaining;
-        }
-      }
-    }
-
-    final personBalances = <String, double>{};
-    for (final loan in given) {
-      personBalances.update(
-        loan.person,
-        (value) => value + loan.outstanding,
-        ifAbsent: () => loan.outstanding,
-      );
-    }
-    final topPeople = personBalances.entries.toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
-
     return _SurfaceCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1310,8 +1856,8 @@ class _AdvancedAnalyticsCard extends StatelessWidget {
                           ),
                     ),
                     Text(
-                      _tr('பதிவு செய்யப்பட்ட உண்மையான தரவின் அடிப்படையில்',
-                          'Based on your recorded financial data'),
+                      _tr('கடன், EMI, கலெக்ஷன் மற்றும் சேமிப்பு தரவு',
+                          'Loans, EMIs, collections and savings data'),
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ],
@@ -1326,23 +1872,28 @@ class _AdvancedAnalyticsCard extends StatelessWidget {
             children: [
               _AnalyticsMetric(
                 label: _tr('வட்டி வசூல் விகிதம்', 'Interest collection'),
-                value: '${collectionRate.clamp(0, 100).toStringAsFixed(1)}%',
+                value: '${report.interestCollectionRate.toStringAsFixed(1)}%',
                 color: _brandBlue,
               ),
               _AnalyticsMetric(
                 label: _tr('முதல்தொகை மீட்பு', 'Principal recovery'),
-                value: '${principalRecovery.clamp(0, 100).toStringAsFixed(1)}%',
+                value: '${report.principalRecoveryRate.toStringAsFixed(1)}%',
                 color: _success,
               ),
               _AnalyticsMetric(
                 label: _tr('நிலுவை கணக்குகள்', 'Overdue accounts'),
-                value: '$overdueAccounts',
+                value: '${report.overdueAccounts}',
                 color: const Color(0xFFEF5350),
               ),
               _AnalyticsMetric(
                 label: _tr('மொத்த exposure', 'Total exposure'),
-                value: _money(context, principalOutstanding + interestOverdue),
+                value: _money(context, report.totalExposure),
                 color: _warning,
+              ),
+              _AnalyticsMetric(
+                label: _tr('சேமிப்பு தளம்', 'Savings base'),
+                value: _money(context, report.savingsTotal),
+                color: const Color(0xFF00897B),
               ),
             ],
           ),
@@ -1352,17 +1903,22 @@ class _AdvancedAnalyticsCard extends StatelessWidget {
             style: const TextStyle(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 10),
-          _AgingRow(label: '1–30 ${_tr('நாட்கள்', 'days')}', value: age30),
-          _AgingRow(label: '31–60 ${_tr('நாட்கள்', 'days')}', value: age60),
-          _AgingRow(label: '60+ ${_tr('நாட்கள்', 'days')}', value: age90),
-          if (topPeople.isNotEmpty) ...[
+          _AgingRow(
+              label: '1–30 ${_tr('நாட்கள்', 'days')}', value: report.age30),
+          _AgingRow(
+              label: '31–60 ${_tr('நாட்கள்', 'days')}', value: report.age60),
+          _AgingRow(
+              label: '60+ ${_tr('நாட்கள்', 'days')}', value: report.age90),
+          if (report.topPeople.isNotEmpty) ...[
             const SizedBox(height: 18),
             Text(
               _tr('அதிக நிலுவை உள்ள நபர்கள்', 'Top outstanding people'),
               style: const TextStyle(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 8),
-            for (var index = 0; index < math.min(5, topPeople.length); index++)
+            for (var index = 0;
+                index < math.min(5, report.topPeople.length);
+                index++)
               ListTile(
                 dense: true,
                 contentPadding: EdgeInsets.zero,
@@ -1373,9 +1929,9 @@ class _AdvancedAnalyticsCard extends StatelessWidget {
                       style: const TextStyle(
                           color: _brandBlue, fontWeight: FontWeight.w800)),
                 ),
-                title: Text(topPeople[index].key),
+                title: Text(report.topPeople[index].person),
                 trailing: Text(
-                  _money(context, topPeople[index].value),
+                  _money(context, report.topPeople[index].amount),
                   style: const TextStyle(fontWeight: FontWeight.w800),
                 ),
               ),
@@ -1398,27 +1954,30 @@ class _AnalyticsMetric extends StatelessWidget {
   final Color color;
 
   @override
-  Widget build(BuildContext context) => Container(
-        width: 145,
-        padding: const EdgeInsets.all(13),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: .08),
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(label, style: Theme.of(context).textTheme.labelSmall),
-            const SizedBox(height: 5),
-            FittedBox(
-              child: Text(value,
-                  style: TextStyle(
-                    color: color,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
-                  )),
-            ),
-          ],
+  Widget build(BuildContext context) => Semantics(
+        label: '$label, $value',
+        child: Container(
+          width: 145,
+          padding: const EdgeInsets.all(13),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: .08),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label, style: Theme.of(context).textTheme.labelSmall),
+              const SizedBox(height: 5),
+              FittedBox(
+                child: Text(value,
+                    style: TextStyle(
+                      color: color,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                    )),
+              ),
+            ],
+          ),
         ),
       );
 }
@@ -1430,16 +1989,21 @@ class _AgingRow extends StatelessWidget {
   final double value;
 
   @override
-  Widget build(BuildContext context) => Padding(
+  Widget build(BuildContext context) {
+    final amount = _money(context, value);
+    return Semantics(
+      label: '$label, $amount',
+      child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),
         child: Row(
           children: [
             Expanded(child: Text(label)),
-            Text(_money(context, value),
-                style: const TextStyle(fontWeight: FontWeight.w700)),
+            Text(amount, style: const TextStyle(fontWeight: FontWeight.w700)),
           ],
         ),
-      );
+      ),
+    );
+  }
 }
 
 class _ProfilePage extends StatefulWidget {
@@ -1940,57 +2504,61 @@ class _PremiumNavItem extends StatelessWidget {
                 : Colors.transparent,
             borderRadius: BorderRadius.circular(18),
           ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              AnimatedScale(
-                duration: const Duration(milliseconds: 220),
-                scale: selected ? 1.08 : 1,
-                child: Container(
-                  width: prominent ? 42 : 30,
-                  height: prominent ? 42 : 30,
-                  decoration: prominent
-                      ? const BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [_brandBlue, Color(0xFF9D4DFF)],
-                          ),
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: Color(0x557B2CF3),
-                              blurRadius: 14,
-                              offset: Offset(0, 6),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                AnimatedScale(
+                  duration: const Duration(milliseconds: 220),
+                  scale: selected ? 1.08 : 1,
+                  child: Container(
+                    width: prominent ? 42 : 30,
+                    height: prominent ? 42 : 30,
+                    decoration: prominent
+                        ? const BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [_brandBlue, Color(0xFF9D4DFF)],
                             ),
-                          ],
-                        )
-                      : null,
-                  child: Icon(
-                    selected ? selectedIcon : icon,
-                    color: prominent
-                        ? Colors.white
-                        : selected
-                            ? accent
-                            : Theme.of(context).colorScheme.onSurfaceVariant,
-                    size: prominent ? 21 : 22,
+                            shape: BoxShape.circle,
+                            boxShadow: [
+                              BoxShadow(
+                                color: Color(0x557B2CF3),
+                                blurRadius: 14,
+                                offset: Offset(0, 6),
+                              ),
+                            ],
+                          )
+                        : null,
+                    child: Icon(
+                      selected ? selectedIcon : icon,
+                      color: prominent
+                          ? Colors.white
+                          : selected
+                              ? accent
+                              : Theme.of(context).colorScheme.onSurfaceVariant,
+                      size: prominent ? 21 : 22,
+                    ),
                   ),
                 ),
-              ),
-              SizedBox(height: prominent ? 1 : 2),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  style: TextStyle(
-                    color: selected
-                        ? accent
-                        : Theme.of(context).colorScheme.onSurfaceVariant,
-                    fontSize: 10.5,
-                    fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                SizedBox(height: prominent ? 1 : 2),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    style: TextStyle(
+                      color: selected
+                          ? accent
+                          : Theme.of(context).colorScheme.onSurfaceVariant,
+                      fontSize: 10.5,
+                      fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -2120,46 +2688,29 @@ class _TopHeader extends StatelessWidget {
 
 class _NotificationButton extends StatelessWidget {
   const _NotificationButton({
-    required this.loans,
+    required this.snapshot,
     required this.isTamil,
-    required this.count,
   });
 
-  final List<Loan> loans;
+  final DashboardSnapshot snapshot;
   final bool isTamil;
-  final int count;
 
   @override
-  Widget build(BuildContext context) => Badge(
-        isLabelVisible: count > 0,
-        label: Text('$count'),
-        child: IconButton.filledTonal(
-          tooltip: isTamil ? 'அறிவிப்புகள்' : 'Notifications',
-          onPressed: () => _showNotifications(context, loans, isTamil),
-          icon: const Icon(Icons.notifications_none_rounded),
-        ),
-      );
-}
-
-({Loan loan, DateTime date, double amount})? _nextDueFor(
-  List<Loan> loans,
-  DateTime now,
-) {
-  ({Loan loan, DateTime date, double amount})? best;
-  final today = DateTime(now.year, now.month, now.day);
-  final horizon = DateTime(now.year, now.month + 2, 0);
-  for (final loan in loans) {
-    if (loan.isClosed || loan.rate <= 0) continue;
-    for (final month in loan.monthsThrough(horizon)) {
-      final status = loan.statusFor(month, today: now);
-      if (status.remaining <= .009) continue;
-      if (status.dueDate.isBefore(today)) continue;
-      if (best == null || status.dueDate.isBefore(best.date)) {
-        best = (loan: loan, date: status.dueDate, amount: status.remaining);
-      }
-    }
+  Widget build(BuildContext context) {
+    final count = snapshot.overdueAccountCount +
+        snapshot.dueTodayCount +
+        snapshot.upcomingCount;
+    return Badge(
+      isLabelVisible: count > 0,
+      label: Text('$count'),
+      child: IconButton.filledTonal(
+        tooltip: isTamil ? 'அறிவிப்புகள்' : 'Notifications',
+        onPressed: () =>
+            _showDashboardNotifications(context, snapshot, isTamil),
+        icon: const Icon(Icons.notifications_none_rounded),
+      ),
+    );
   }
-  return best;
 }
 
 class _EmiDashboardCard extends StatelessWidget {
@@ -2269,80 +2820,21 @@ class _EmiDashboardCard extends StatelessWidget {
   }
 }
 
-class _NextDueCard extends StatelessWidget {
-  const _NextDueCard({
-    required this.loan,
-    required this.dueDate,
-    required this.amount,
-    required this.isTamil,
-  });
-
-  final Loan loan;
-  final DateTime dueDate;
-  final double amount;
-  final bool isTamil;
-
-  String _tr(String ta, String en) => isTamil ? ta : en;
-
-  @override
-  Widget build(BuildContext context) => _SurfaceCard(
-        child: Row(
-          children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: _warning.withValues(alpha: .12),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: const Icon(Icons.event_available_rounded, color: _warning),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    _tr('அடுத்த வட்டி தவணை', 'Next interest due'),
-                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                          fontWeight: FontWeight.w700,
-                        ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    '${loan.person} • '
-                    '${DateFormat('d MMM yyyy', isTamil ? 'ta' : 'en').format(dueDate)}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w800),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 10),
-            Text(
-              _money(context, amount),
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-            ),
-          ],
-        ),
-      );
-}
-
 class _BalanceHero extends StatelessWidget {
   const _BalanceHero({
-    required this.lent,
-    required this.borrowed,
-    required this.receivableInterest,
-    required this.payableInterest,
+    required this.netWorth,
+    required this.totalReceivable,
+    required this.totalPayable,
+    required this.savingsTotal,
+    required this.loanPosition,
     required this.isTamil,
   });
 
-  final double lent;
-  final double borrowed;
-  final double receivableInterest;
-  final double payableInterest;
+  final double netWorth;
+  final double totalReceivable;
+  final double totalPayable;
+  final double savingsTotal;
+  final double loanPosition;
   final bool isTamil;
 
   String _tr(String ta, String en) => isTamil ? ta : en;
@@ -2388,7 +2880,7 @@ class _BalanceHero extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      _tr('நிகர நிலுவை', 'Net position'),
+                      _tr('நிகர சொத்து', 'Net worth'),
                       style: TextStyle(
                         color: Colors.white.withValues(alpha: .75),
                         fontWeight: FontWeight.w600,
@@ -2414,10 +2906,7 @@ class _BalanceHero extends StatelessWidget {
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
                 child: Text(
-                  _money(
-                    context,
-                    lent + receivableInterest - borrowed - payableInterest,
-                  ),
+                  _money(context, netWorth),
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 32,
@@ -2433,11 +2922,19 @@ class _BalanceHero extends StatelessWidget {
                 children: [
                   _HeroStat(
                     label: _tr('பெற வேண்டியது', 'To receive'),
-                    value: _money(context, lent + receivableInterest),
+                    value: _money(context, totalReceivable),
                   ),
                   _HeroStat(
                     label: _tr('செலுத்த வேண்டியது', 'To pay'),
-                    value: _money(context, borrowed + payableInterest),
+                    value: _money(context, totalPayable),
+                  ),
+                  _HeroStat(
+                    label: _tr('சேமிப்பு நிலுவை', 'Savings balance'),
+                    value: _money(context, savingsTotal),
+                  ),
+                  _HeroStat(
+                    label: _tr('கடன் நிலை', 'Loan position'),
+                    value: _money(context, loanPosition),
                   ),
                 ],
               ),
@@ -2456,25 +2953,28 @@ class _HeroStat extends StatelessWidget {
   final String value;
 
   @override
-  Widget build(BuildContext context) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: .66),
-              fontSize: 12,
+  Widget build(BuildContext context) => Semantics(
+        label: '$label, $value',
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label,
+              style: TextStyle(
+                color: Colors.white.withValues(alpha: .66),
+                fontSize: 12,
+              ),
             ),
-          ),
-          const SizedBox(height: 3),
-          Text(
-            value,
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.w700,
+            const SizedBox(height: 3),
+            Text(
+              value,
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w700,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       );
 }
 
@@ -2483,6 +2983,8 @@ class _QuickActions extends StatelessWidget {
     required this.isTamil,
     required this.hasLoans,
     required this.onAdd,
+    required this.onAddEmi,
+    required this.onAddCollection,
     required this.onPayment,
     required this.onCalculator,
     required this.onBackup,
@@ -2491,6 +2993,8 @@ class _QuickActions extends StatelessWidget {
   final bool isTamil;
   final bool hasLoans;
   final VoidCallback onAdd;
+  final VoidCallback onAddEmi;
+  final VoidCallback onAddCollection;
   final VoidCallback onPayment;
   final VoidCallback onCalculator;
   final VoidCallback onBackup;
@@ -2505,6 +3009,16 @@ class _QuickActions extends StatelessWidget {
         hasLoans ? onPayment : onAdd,
       ),
       (
+        Icons.event_repeat_rounded,
+        isTamil ? 'EMI சேர்' : 'Add EMI',
+        onAddEmi,
+      ),
+      (
+        Icons.autorenew_rounded,
+        isTamil ? 'வசூல் சேர்' : 'Add collection',
+        onAddCollection,
+      ),
+      (
         Icons.calculate_outlined,
         isTamil ? 'கணக்கீடு' : 'Calculator',
         onCalculator,
@@ -2513,27 +3027,24 @@ class _QuickActions extends StatelessWidget {
     ];
     return _SurfaceCard(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-      child: Row(
-        children: [
-          for (var index = 0; index < actions.length; index++) ...[
-            Expanded(
-              child: _QuickAction(
-                icon: actions[index].$1,
-                label: actions[index].$2,
-                onTap: actions[index].$3,
-              ),
-            ),
-            if (index < actions.length - 1)
-              Container(
-                width: 1,
-                height: 44,
-                color: Theme.of(context)
-                    .colorScheme
-                    .outlineVariant
-                    .withValues(alpha: .5),
-              ),
-          ],
-        ],
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final columns = constraints.maxWidth >= 520 ? 6 : 3;
+          final width = (constraints.maxWidth - 16) / columns;
+          return Wrap(
+            children: [
+              for (final action in actions)
+                SizedBox(
+                  width: width,
+                  child: _QuickAction(
+                    icon: action.$1,
+                    label: action.$2,
+                    onTap: action.$3,
+                  ),
+                ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -2551,37 +3062,41 @@ class _QuickAction extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(16),
-        child: InkWell(
-          onTap: onTap,
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: label,
+        child: Material(
+          color: Colors.transparent,
           borderRadius: BorderRadius.circular(16),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 4),
-            child: Column(
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: _softBlue,
-                    borderRadius: BorderRadius.circular(13),
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(16),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 4),
+              child: Column(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: _softBlue,
+                      borderRadius: BorderRadius.circular(13),
+                    ),
+                    child: Icon(icon, color: _brandBlue, size: 20),
                   ),
-                  child: Icon(icon, color: _brandBlue, size: 20),
-                ),
-                const SizedBox(height: 7),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 10,
+                  const SizedBox(height: 7),
+                  Text(
+                    label,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 10,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -2610,6 +3125,109 @@ class _ResponsiveSummaryGrid extends StatelessWidget {
       );
 }
 
+class _LoanCategoryCard extends StatelessWidget {
+  const _LoanCategoryCard({
+    required this.title,
+    required this.value,
+    required this.caption,
+    required this.icon,
+    required this.color,
+    required this.onTap,
+  });
+
+  final String title;
+  final String value;
+  final String caption;
+  final IconData icon;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: '$title, $value, $caption',
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(20),
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(20),
+            child: Ink(
+              padding: const EdgeInsets.all(15),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    color.withValues(alpha: .16),
+                    color.withValues(alpha: .04),
+                  ],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: color.withValues(alpha: .22)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          color: color.withValues(alpha: .16),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Icon(icon, color: color, size: 22),
+                      ),
+                      const Spacer(),
+                      Icon(
+                        Icons.arrow_forward_rounded,
+                        size: 18,
+                        color: color.withValues(alpha: .8),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 13),
+                  Text(
+                    title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 13,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      value,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 17,
+                        color: color,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    caption,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
 class _MetricCard extends StatelessWidget {
   const _MetricCard({
     required this.label,
@@ -2624,44 +3242,49 @@ class _MetricCard extends StatelessWidget {
   final Color color;
 
   @override
-  Widget build(BuildContext context) => _SurfaceCard(
-        child: Row(
-          children: [
-            Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: .1),
-                borderRadius: BorderRadius.circular(15),
+  Widget build(BuildContext context) => Semantics(
+        label: '$label, $value',
+        child: _SurfaceCard(
+          child: Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: .1),
+                  borderRadius: BorderRadius.circular(15),
+                ),
+                child: Icon(icon, color: color),
               ),
-              child: Icon(icon, color: color),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    label,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
-                  ),
-                  const SizedBox(height: 4),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      value,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w800,
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color:
+                                Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 4),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        value,
+                        style:
+                            Theme.of(context).textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       );
 }
@@ -3446,7 +4069,7 @@ class _AllocationCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              isTamil ? 'கடன் பகிர்வு' : 'Loan allocation',
+              isTamil ? 'நிதி பகிர்வு' : 'Portfolio allocation',
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
@@ -3495,15 +4118,168 @@ class _AllocationCard extends StatelessWidget {
       );
 }
 
+class _AccountMixCard extends StatelessWidget {
+  const _AccountMixCard({required this.report, required this.isTamil});
+
+  final ReportsSnapshot report;
+  final bool isTamil;
+
+  String _tr(String ta, String en) => isTamil ? ta : en;
+
+  @override
+  Widget build(BuildContext context) {
+    final suffix = _tr('கணக்குகள்', 'accounts');
+    final tiles = [
+      _AccountMixTile(
+        icon: Icons.account_balance_wallet_outlined,
+        color: _brandBlue,
+        label: _tr('வழக்கமான கடன்', 'Regular loans'),
+        value: _money(
+          context,
+          report.dashboard.regularNetPosition,
+        ),
+        subtitle:
+            '${report.dashboard.regularCount + report.dashboard.interestFreeCount} $suffix',
+      ),
+      _AccountMixTile(
+        icon: Icons.calendar_month_outlined,
+        color: _warning,
+        label: _tr('EMI கடன்', 'EMI loans'),
+        value: _money(context, report.dashboard.emiOutstanding),
+        subtitle: '${report.dashboard.emiCount} $suffix',
+      ),
+      _AccountMixTile(
+        icon: Icons.event_repeat_outlined,
+        color: const Color(0xFF00897B),
+        label: _tr('கலெக்ஷன்கள்', 'Collections'),
+        value: _money(context, report.dashboard.collectionOutstanding),
+        subtitle: '${report.dashboard.collectionCount} $suffix',
+      ),
+      _AccountMixTile(
+        icon: Icons.savings_outlined,
+        color: _success,
+        label: _tr('சேமிப்பு', 'Savings'),
+        value: _money(context, report.savingsTotal),
+        subtitle: '${report.savingsCount} $suffix',
+      ),
+    ];
+
+    return _SurfaceCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            _tr('கணக்கு மிக்ச்', 'Account mix'),
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            _tr('அனைத்து நிதி வகைகளும் ஒரே கண்ணோட்டத்தில்',
+                'Every account type in one view'),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 16),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final wide = constraints.maxWidth >= 620;
+              if (wide) {
+                return Row(
+                  children: [
+                    for (var index = 0; index < tiles.length; index++) ...[
+                      if (index > 0) const SizedBox(width: 12),
+                      Expanded(child: tiles[index]),
+                    ],
+                  ],
+                );
+              }
+              return Column(
+                children: [
+                  for (var index = 0; index < tiles.length; index++) ...[
+                    if (index > 0) const SizedBox(height: 12),
+                    tiles[index],
+                  ],
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AccountMixTile extends StatelessWidget {
+  const _AccountMixTile({
+    required this.icon,
+    required this.color,
+    required this.label,
+    required this.value,
+    required this.subtitle,
+  });
+
+  final IconData icon;
+  final Color color;
+  final String label;
+  final String value;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        label: '$label, $value, $subtitle',
+        child: Container(
+          padding: const EdgeInsets.all(13),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: .08),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(icon, color: color, size: 18),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      label,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.labelSmall,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              FittedBox(
+                child: Text(
+                  value,
+                  style: TextStyle(
+                    color: color,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                subtitle,
+                style: Theme.of(context).textTheme.labelSmall,
+              ),
+            ],
+          ),
+        ),
+      );
+}
+
 class _InterestOverviewCard extends StatelessWidget {
   const _InterestOverviewCard({
-    required this.earned,
-    required this.paid,
+    required this.report,
     required this.isTamil,
   });
 
-  final double earned;
-  final double paid;
+  final ReportsSnapshot report;
   final bool isTamil;
 
   @override
@@ -3520,23 +4296,50 @@ class _InterestOverviewCard extends StatelessWidget {
             const SizedBox(height: 18),
             _ReportValue(
               label: isTamil ? 'பெற்ற வட்டி' : 'Interest earned',
-              value: _money(context, earned),
+              value: _money(context, report.interestEarned),
               color: _success,
               icon: Icons.trending_up_rounded,
             ),
             const SizedBox(height: 14),
             _ReportValue(
               label: isTamil ? 'செலுத்திய வட்டி' : 'Interest paid',
-              value: _money(context, paid),
+              value: _money(context, report.interestPaid),
               color: const Color(0xFFEF5350),
               icon: Icons.trending_down_rounded,
             ),
             const Divider(height: 26),
             _ReportValue(
               label: isTamil ? 'நிகர வட்டி' : 'Net interest',
-              value: _money(context, earned - paid),
+              value: _money(context, report.netInterest),
               color: _brandBlue,
               icon: Icons.balance_rounded,
+            ),
+            const SizedBox(height: 14),
+            _LegendRow(
+              color: _brandBlue,
+              label: isTamil ? 'கடன் வட்டி' : 'Loan interest',
+              value: _money(
+                context,
+                report.regularInterestEarned - report.regularInterestPaid,
+              ),
+            ),
+            const SizedBox(height: 10),
+            _LegendRow(
+              color: _warning,
+              label: isTamil ? 'EMI வட்டி' : 'EMI interest',
+              value: _money(
+                context,
+                report.emiInterestEarned - report.emiInterestPaid,
+              ),
+            ),
+            const SizedBox(height: 10),
+            _LegendRow(
+              color: const Color(0xFF00897B),
+              label: isTamil ? 'கலெக்ஷன் வட்டி' : 'Collection interest',
+              value: _money(
+                context,
+                report.collectionInterestEarned - report.collectionInterestPaid,
+              ),
             ),
           ],
         ),
@@ -4650,79 +5453,6 @@ List<_PaymentEntry> _paymentEntries(List<Loan> loans) {
   return entries;
 }
 
-List<_MonthReport> _monthlyInterest(List<Loan> loans, bool isTamil) {
-  final now = DateTime.now();
-  return List.generate(6, (index) {
-    final date = DateTime(now.year, now.month - 5 + index);
-    double earned = 0;
-    double paid = 0;
-    for (final loan in loans) {
-      for (final payment in loan.payments.where((item) =>
-          item.type == 'interest' &&
-          item.date.year == date.year &&
-          item.date.month == date.month)) {
-        if (loan.direction == 'given') {
-          earned += payment.amount;
-        } else {
-          paid += payment.amount;
-        }
-      }
-    }
-    return _MonthReport(
-      label: DateFormat('MMM', isTamil ? 'ta' : 'en').format(date),
-      earned: earned,
-      paid: paid,
-    );
-  });
-}
-
-Future<void> _pickLoanForPayment(
-  BuildContext context,
-  List<Loan> loans,
-  bool isTamil,
-  ValueChanged<Loan> onPayment,
-) async {
-  final loan = await showModalBottomSheet<Loan>(
-    context: context,
-    showDragHandle: true,
-    builder: (sheetContext) => SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              isTamil ? 'கடனைத் தேர்ந்தெடுக்கவும்' : 'Choose a loan',
-              style: Theme.of(context)
-                  .textTheme
-                  .titleLarge
-                  ?.copyWith(fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 12),
-            Flexible(
-              child: ListView(
-                shrinkWrap: true,
-                children: [
-                  for (final item in loans)
-                    ListTile(
-                      leading: CircleAvatar(child: Text(_initial(item.person))),
-                      title: Text(item.person),
-                      subtitle: Text(_money(context, item.outstanding)),
-                      trailing: const Icon(Icons.chevron_right_rounded),
-                      onTap: () => Navigator.pop(sheetContext, item),
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
-  if (loan != null) onPayment(loan);
-}
-
 Future<void> _showCalculator(BuildContext context, bool isTamil) =>
     showModalBottomSheet<void>(
       context: context,
@@ -4730,92 +5460,6 @@ Future<void> _showCalculator(BuildContext context, bool isTamil) =>
       showDragHandle: true,
       builder: (_) => _InterestCalculatorSheet(isTamil: isTamil),
     );
-
-Future<void> _showNotifications(
-  BuildContext context,
-  List<Loan> loans,
-  bool isTamil,
-) async {
-  final now = DateTime.now();
-  final overdue =
-      loans.where((loan) => loan.overdueInterest(today: now) > .009).toList();
-  final upcoming = loans.where((loan) {
-    final month = DateFormat('yyyy-MM').format(now);
-    final status = loan.statusFor(month, today: now);
-    final days = status.dueDate
-        .difference(DateTime(now.year, now.month, now.day))
-        .inDays;
-    return status.remaining > .009 && days > 0 && days <= 7;
-  }).toList();
-  await showModalBottomSheet<void>(
-    context: context,
-    showDragHandle: true,
-    builder: (sheetContext) => SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 22),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _SectionSheetHeader(
-              title: isTamil ? 'அறிவிப்புகள்' : 'Notifications',
-              subtitle: isTamil
-                  ? 'நிலுவை மற்றும் வரவிருக்கும் தேதிகள்'
-                  : 'Overdue and upcoming dues',
-            ),
-            const SizedBox(height: 10),
-            if (overdue.isEmpty && upcoming.isEmpty)
-              _PremiumEmptyState(
-                title:
-                    isTamil ? 'புதிய அறிவிப்பு இல்லை' : 'You are all caught up',
-                subtitle: isTamil
-                    ? 'தற்போது நிலுவை அல்லது அடுத்த 7 நாள் நினைவூட்டல் இல்லை.'
-                    : 'No overdue or next-7-day reminders.',
-              )
-            else
-              Flexible(
-                child: ListView(
-                  shrinkWrap: true,
-                  children: [
-                    for (final loan in overdue)
-                      ListTile(
-                        leading: const CircleAvatar(
-                          backgroundColor: Color(0xFFFFE8E8),
-                          child: Icon(Icons.warning_amber_rounded,
-                              color: Color(0xFFDC3C3C)),
-                        ),
-                        title: Text(loan.person),
-                        subtitle: Text(isTamil
-                            ? '${loan.overdueMonthCount(today: now)} மாதங்கள் நிலுவை'
-                            : '${loan.overdueMonthCount(today: now)} months overdue'),
-                        trailing: Text(
-                            _money(context, loan.overdueInterest(today: now)),
-                            style:
-                                const TextStyle(fontWeight: FontWeight.w800)),
-                      ),
-                    for (final loan in upcoming)
-                      ListTile(
-                        leading: const CircleAvatar(
-                          backgroundColor: _softBlue,
-                          child: Icon(Icons.event_outlined, color: _brandBlue),
-                        ),
-                        title: Text(loan.person),
-                        subtitle: Text(isTamil
-                            ? 'விரைவில் செலுத்த வேண்டியது'
-                            : 'Due soon'),
-                        trailing: Text(_money(context, loan.monthlyInterest),
-                            style:
-                                const TextStyle(fontWeight: FontWeight.w800)),
-                      ),
-                  ],
-                ),
-              ),
-          ],
-        ),
-      ),
-    ),
-  );
-}
 
 Future<void> _showPersonDetails(
   BuildContext context,
@@ -4909,12 +5553,6 @@ class _CollectionDashboardCard extends StatelessWidget {
 
   String _tr(String ta, String en) => isTamil ? ta : en;
 
-  String _money(double value) => NumberFormat.currency(
-        locale: 'en_IN',
-        symbol: '₹',
-        decimalDigits: value % 1 == 0 ? 0 : 2,
-      ).format(value);
-
   @override
   Widget build(BuildContext context) {
     final now = DateTime.now();
@@ -4966,8 +5604,8 @@ class _CollectionDashboardCard extends StatelessWidget {
                       ),
                       Text(
                         _tr(
-                          '${active.length} செயலில் • ${overdue > .009 ? 'தாமதம் ${_money(overdue)}' : 'தாமதம் இல்லை'}',
-                          '${active.length} active • ${overdue > .009 ? '${_money(overdue)} overdue' : 'nothing overdue'}',
+                          '${active.length} செயலில் • ${overdue > .009 ? 'தாமதம் ${_money(context, overdue)}' : 'தாமதம் இல்லை'}',
+                          '${active.length} active • ${overdue > .009 ? '${_money(context, overdue)} overdue' : 'nothing overdue'}',
                         ),
                       ),
                     ],
@@ -4982,7 +5620,7 @@ class _CollectionDashboardCard extends StatelessWidget {
                 Expanded(
                   child: _CollectionStat(
                     label: _tr('மொத்த நிலுவை', 'Outstanding'),
-                    value: _money(outstanding),
+                    value: _money(context, outstanding),
                   ),
                 ),
                 Expanded(
@@ -5056,12 +5694,6 @@ class _CollectionLoanCard extends StatelessWidget {
 
   String _tr(String ta, String en) => isTamil ? ta : en;
 
-  String _money(double value) => NumberFormat.currency(
-        locale: 'en_IN',
-        symbol: '₹',
-        decimalDigits: value % 1 == 0 ? 0 : 2,
-      ).format(value);
-
   @override
   Widget build(BuildContext context) {
     final now = DateTime.now();
@@ -5125,19 +5757,20 @@ class _CollectionLoanCard extends StatelessWidget {
               Expanded(
                 child: _LoanAmount(
                   label: _tr('முதல்தொகை', 'Principal'),
-                  value: _money(loan.principal),
+                  value: _money(context, loan.principal),
                 ),
               ),
               Expanded(
                 child: _LoanAmount(
                   label: _tr('வசூலித்தது', 'Collected'),
-                  value: _money(loan.totalCollected),
+                  value: _money(context, loan.totalCollected),
                 ),
               ),
               Expanded(
                 child: _LoanAmount(
                   label: _tr('நிலுவை', 'Outstanding'),
-                  value: _money(loan.settlementOutstanding(today: now)),
+                  value:
+                      _money(context, loan.settlementOutstanding(today: now)),
                 ),
               ),
             ],
@@ -5157,8 +5790,8 @@ class _CollectionLoanCard extends StatelessWidget {
                       : next == null
                           ? _tr('நிலுவை இல்லை', 'Nothing pending')
                           : _tr(
-                              'அடுத்தது ${DateFormat('dd MMM').format(next.dueDate)} • ${_money(loan.remainingForPeriod(next.number))}',
-                              'Next ${DateFormat('dd MMM').format(next.dueDate)} • ${_money(loan.remainingForPeriod(next.number))}',
+                              'அடுத்தது ${DateFormat('dd MMM').format(next.dueDate)} • ${_money(context, loan.remainingForPeriod(next.number))}',
+                              'Next ${DateFormat('dd MMM').format(next.dueDate)} • ${_money(context, loan.remainingForPeriod(next.number))}',
                             ),
                 ),
               ),

@@ -539,6 +539,28 @@ class _KadanKanakkuAppState extends State<KadanKanakkuApp>
     );
   }
 
+  Future<void> _updateSavingsAmount(
+    SavingsEntry entry,
+    double amount,
+  ) async {
+    if (!amount.isFinite || amount < 0) return;
+    final updated = SavingsEntry(
+      id: entry.id,
+      name: entry.name,
+      type: entry.type,
+      amount: amount,
+      targetAmount: entry.targetAmount,
+      updatedAt: DateTime.now(),
+      note: entry.note,
+    );
+    final saved = await _saveSavings(
+      _savings.map((item) => item.id == entry.id ? updated : item).toList(),
+    );
+    if (saved && mounted) {
+      _message(_tr('தொகை புதுப்பிக்கப்பட்டது.', 'Amount updated.'));
+    }
+  }
+
   Future<void> _deleteSavings(SavingsEntry entry) async {
     final confirmed = await showDialog<bool>(
       context: _appContext,
@@ -2002,6 +2024,7 @@ class _KadanKanakkuAppState extends State<KadanKanakkuApp>
                       onAddSavings: _addSavings,
                       onEditSavings: _editSavings,
                       onDeleteSavings: _deleteSavings,
+                      onUpdateSavingsAmount: _updateSavingsAmount,
                       onDetails: (context, loan) => showLoanDetailsPage(
                         context,
                         loan: loan,

@@ -62,6 +62,11 @@ class _SavingsFormPageState extends State<SavingsFormPage> {
         'fixed_deposit' => _tr('நிலையான வைப்பு', 'Fixed deposit'),
         'recurring_deposit' => _tr('தொடர் வைப்பு', 'Recurring deposit'),
         'digital_wallet' => _tr('டிஜிட்டல் வாலெட்', 'Digital wallet'),
+        'gold' => _tr('தங்கம்', 'Gold'),
+        'chit_fund' => _tr('சிட்டு ஃபண்ட்', 'Chit fund'),
+        'post_office' => _tr('தபால் அலுவலகம்', 'Post office'),
+        'mutual_fund' => _tr('மியூச்சுவல் ஃபண்ட்', 'Mutual fund'),
+        'property' => _tr('சொத்து', 'Property'),
         _ => _tr('மற்றவை', 'Other'),
       };
 
