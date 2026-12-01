@@ -225,6 +225,7 @@ class PremiumAppShell extends StatefulWidget {
     required this.onEmiDetails,
     required this.onCollectionDetails,
     required this.onAddSavings,
+    required this.onShareDuesReport,
     required this.onEditSavings,
     required this.onDeleteSavings,
     required this.onUpdateSavingsAmount,
@@ -278,6 +279,7 @@ class PremiumAppShell extends StatefulWidget {
   final void Function(BuildContext context, CollectionLoan loan)
       onCollectionDetails;
   final VoidCallback onAddSavings;
+  final VoidCallback onShareDuesReport;
   final ValueChanged<SavingsEntry> onEditSavings;
   final ValueChanged<SavingsEntry> onDeleteSavings;
   final Future<void> Function(SavingsEntry entry, double amount)
@@ -602,6 +604,7 @@ class _PremiumAppShellState extends State<PremiumAppShell> {
         collectionLoans: collectionLoans,
         savings: savings,
         isTamil: isTamil,
+        onShareDuesReport: widget.onShareDuesReport,
       ),
       _ProfilePage(
         loans: loans,
@@ -2054,6 +2057,7 @@ class _ReportsPage extends StatelessWidget {
     required this.collectionLoans,
     required this.savings,
     required this.isTamil,
+    required this.onShareDuesReport,
   });
 
   final List<Loan> loans;
@@ -2061,6 +2065,7 @@ class _ReportsPage extends StatelessWidget {
   final List<CollectionLoan> collectionLoans;
   final List<SavingsEntry> savings;
   final bool isTamil;
+  final VoidCallback onShareDuesReport;
 
   String _tr(String ta, String en) => isTamil ? ta : en;
 
@@ -2071,6 +2076,11 @@ class _ReportsPage extends StatelessWidget {
       emiLoans: emiLoans,
       collectionLoans: collectionLoans,
       savings: savings,
+    );
+    final dues = buildMoneyReport(
+      loans: loans,
+      emiLoans: emiLoans,
+      collectionLoans: collectionLoans,
     );
     final monthly = report.monthlyActivity
         .map(
@@ -2142,6 +2152,12 @@ class _ReportsPage extends StatelessWidget {
             ),
             const SizedBox(height: 18),
             _AdvancedAnalyticsCard(report: report, isTamil: isTamil),
+            const SizedBox(height: 18),
+            _DuesReportCard(
+              data: dues,
+              isTamil: isTamil,
+              onShare: onShareDuesReport,
+            ),
           ],
           const SizedBox(height: 100),
         ],
@@ -2266,6 +2282,256 @@ class _AdvancedAnalyticsCard extends StatelessWidget {
       ),
     );
   }
+}
+
+class _DuesReportCard extends StatelessWidget {
+  const _DuesReportCard({
+    required this.data,
+    required this.isTamil,
+    required this.onShare,
+  });
+
+  final MoneyReportData data;
+  final bool isTamil;
+  final VoidCallback onShare;
+
+  String _tr(String ta, String en) => isTamil ? ta : en;
+
+  @override
+  Widget build(BuildContext context) {
+    return _SurfaceCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const _SettingsIcon(icon: Icons.receipt_long_rounded),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _tr('கடன் நிலுவை அறிக்கை', 'Dues report'),
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                    ),
+                    Text(
+                      _tr(
+                        'நபர் வாரியாக தொகை, வட்டி மற்றும் நிலுவை',
+                        'Person-wise amount, interest and pending balance',
+                      ),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              IconButton.filledTonal(
+                tooltip: _tr('PDF பங்கிடு', 'Share PDF'),
+                onPressed: onShare,
+                icon: const Icon(Icons.ios_share_rounded),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (data.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Text(
+                _tr(
+                  'நிலுவை கடன் பதிவுகள் இல்லை.',
+                  'No pending loan records.',
+                ),
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+            )
+          else ...[
+            _DuesSection(
+              title: _tr('வசூலிக்க வேண்டியவை', 'Money to collect'),
+              rows: data.given,
+              total: data.givenPending,
+              color: _success,
+              isTamil: isTamil,
+            ),
+            if (data.given.isNotEmpty && data.taken.isNotEmpty)
+              const SizedBox(height: 16),
+            _DuesSection(
+              title: _tr('செலுத்த வேண்டியவை', 'Money to pay'),
+              rows: data.taken,
+              total: data.takenPending,
+              color: const Color(0xFFEF5350),
+              isTamil: isTamil,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _DuesSection extends StatelessWidget {
+  const _DuesSection({
+    required this.title,
+    required this.rows,
+    required this.total,
+    required this.color,
+    required this.isTamil,
+  });
+
+  final String title;
+  final List<MoneyReportRow> rows;
+  final double total;
+  final Color color;
+  final bool isTamil;
+
+  @override
+  Widget build(BuildContext context) {
+    if (rows.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                title,
+                style: TextStyle(
+                  color: color,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            Text(
+              _money(context, total),
+              style: TextStyle(
+                color: color,
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        for (final row in rows) _DuesRow(row: row, isTamil: isTamil),
+      ],
+    );
+  }
+}
+
+class _DuesRow extends StatelessWidget {
+  const _DuesRow({required this.row, required this.isTamil});
+
+  final MoneyReportRow row;
+  final bool isTamil;
+
+  String _tr(String ta, String en) => isTamil ? ta : en;
+
+  String get _typeLabel => switch (row.kind) {
+        MoneyReportKind.loan => _tr('கடன்', 'Loan'),
+        MoneyReportKind.emi => 'EMI',
+        MoneyReportKind.collection => _tr('வசூல்', 'Collection'),
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = _accent(context);
+    final meta = [
+      if (row.phone.trim().isNotEmpty) row.phone.trim(),
+      _typeLabel,
+    ].join(' • ');
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          CircleAvatar(
+            radius: 16,
+            backgroundColor: _softAccent(context),
+            child: Text(
+              _initial(row.person),
+              style: TextStyle(
+                color: accent,
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  row.person,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                Text(
+                  meta,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 4),
+                Wrap(
+                  spacing: 14,
+                  runSpacing: 2,
+                  children: [
+                    _DuesMetric(
+                      label: _tr('தொகை', 'Amount'),
+                      value: _money(context, row.principal),
+                    ),
+                    _DuesMetric(
+                      label: _tr('வட்டி', 'Interest'),
+                      value: _money(context, row.interest),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                _money(context, row.pending),
+                style: const TextStyle(fontWeight: FontWeight.w800),
+              ),
+              Text(
+                _tr('நிலுவை', 'Pending'),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DuesMetric extends StatelessWidget {
+  const _DuesMetric({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => RichText(
+        text: TextSpan(
+          style: Theme.of(context).textTheme.bodySmall,
+          children: [
+            TextSpan(text: '$label '),
+            TextSpan(
+              text: value,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ],
+        ),
+      );
 }
 
 class _AnalyticsMetric extends StatelessWidget {

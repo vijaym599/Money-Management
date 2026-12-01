@@ -740,3 +740,141 @@ class ReportsSnapshot {
     );
   }
 }
+
+enum MoneyReportKind { loan, emi, collection }
+
+class MoneyReportRow {
+  const MoneyReportRow({
+    required this.accountId,
+    required this.person,
+    required this.phone,
+    required this.direction,
+    required this.kind,
+    required this.principal,
+    required this.interest,
+    required this.pending,
+  });
+
+  final String accountId;
+  final String person;
+  final String phone;
+  final String direction;
+  final MoneyReportKind kind;
+  final double principal;
+  final double interest;
+  final double pending;
+}
+
+class MoneyReportData {
+  const MoneyReportData({required this.given, required this.taken});
+
+  final List<MoneyReportRow> given;
+  final List<MoneyReportRow> taken;
+
+  bool get isEmpty => given.isEmpty && taken.isEmpty;
+
+  double _sum(
+    List<MoneyReportRow> rows,
+    double Function(MoneyReportRow row) pick,
+  ) =>
+      rows.fold<double>(0, (sum, row) => sum + pick(row));
+
+  double get givenPrincipal => _sum(given, (row) => row.principal);
+  double get givenInterest => _sum(given, (row) => row.interest);
+  double get givenPending => _sum(given, (row) => row.pending);
+  double get takenPrincipal => _sum(taken, (row) => row.principal);
+  double get takenInterest => _sum(taken, (row) => row.interest);
+  double get takenPending => _sum(taken, (row) => row.pending);
+}
+
+/// Builds a per-loan summary of every active account, split into money the
+/// user has given (receivable) and money the user has taken (payable).
+MoneyReportData buildMoneyReport({
+  required List<Loan> loans,
+  required List<EmiLoan> emiLoans,
+  required List<CollectionLoan> collectionLoans,
+  DateTime? now,
+}) {
+  final asOf = now ?? DateTime.now();
+  final given = <MoneyReportRow>[];
+  final taken = <MoneyReportRow>[];
+
+  void add({
+    required String accountId,
+    required String person,
+    required String phone,
+    required String direction,
+    required MoneyReportKind kind,
+    required double principal,
+    required double principalOutstanding,
+    required double pending,
+  }) {
+    final row = MoneyReportRow(
+      accountId: accountId,
+      person: person,
+      phone: phone,
+      direction: direction,
+      kind: kind,
+      principal: principal,
+      interest: math.max(0, pending - principalOutstanding),
+      pending: pending,
+    );
+    if (direction == 'given') {
+      given.add(row);
+    } else {
+      taken.add(row);
+    }
+  }
+
+  for (final loan in loans) {
+    if (loan.isClosed) continue;
+    add(
+      accountId: loan.id,
+      person: loan.person,
+      phone: loan.phone,
+      direction: loan.direction,
+      kind: MoneyReportKind.loan,
+      principal: loan.principal,
+      principalOutstanding: loan.outstanding,
+      pending: loan.settlementOutstanding(today: asOf),
+    );
+  }
+  for (final loan in emiLoans) {
+    if (loan.isClosed) continue;
+    add(
+      accountId: loan.id,
+      person: loan.person,
+      phone: loan.phone,
+      direction: loan.direction,
+      kind: MoneyReportKind.emi,
+      principal: loan.principal,
+      principalOutstanding: loan.outstandingPrincipal,
+      pending: loan.outstandingBalance,
+    );
+  }
+  for (final loan in collectionLoans) {
+    if (loan.isClosed) continue;
+    add(
+      accountId: loan.id,
+      person: loan.person,
+      phone: loan.phone,
+      direction: loan.direction,
+      kind: MoneyReportKind.collection,
+      principal: loan.principal,
+      principalOutstanding: loan.outstandingPrincipal,
+      pending: loan.settlementOutstanding(today: asOf),
+    );
+  }
+
+  int compare(MoneyReportRow a, MoneyReportRow b) {
+    final byPending = b.pending.compareTo(a.pending);
+    if (byPending != 0) return byPending;
+    final byPerson = a.person.toLowerCase().compareTo(b.person.toLowerCase());
+    if (byPerson != 0) return byPerson;
+    return a.accountId.compareTo(b.accountId);
+  }
+
+  given.sort(compare);
+  taken.sort(compare);
+  return MoneyReportData(given: given, taken: taken);
+}

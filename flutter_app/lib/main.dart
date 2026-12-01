@@ -1487,6 +1487,25 @@ class _KadanKanakkuAppState extends State<KadanKanakkuApp>
     }
   }
 
+  Future<void> _shareDuesReportPdf() async {
+    try {
+      await PdfStatementService.instance.shareDuesReport(
+        loans: _loans,
+        emiLoans: _emiLoans,
+        collectionLoans: _collectionLoans,
+        isTamil: _isTamil,
+      );
+    } catch (error) {
+      debugPrint('Could not create dues report PDF: $error');
+      if (mounted) {
+        _message(_tr(
+          'நிலுவை PDF அறிக்கையை உருவாக்க முடியவில்லை.',
+          'Could not create the dues report PDF.',
+        ));
+      }
+    }
+  }
+
   Future<void> _showBackup() async {
     final controller = TextEditingController(
       text: jsonEncode({
@@ -2025,6 +2044,7 @@ class _KadanKanakkuAppState extends State<KadanKanakkuApp>
                       onSharePdf: _shareLoanPdf,
                       onEmiSharePdf: _shareEmiPdf,
                       onCollectionSharePdf: _shareCollectionPdf,
+                      onShareDuesReport: _shareDuesReportPdf,
                       onClose: _closeLoan,
                       onEmiClose: _closeEmiLoan,
                       onCollectionSettle: _settleCollectionLoan,

@@ -16,6 +16,7 @@ import 'package:timezone/data/latest.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
 import 'collection_models.dart';
+import 'dashboard_snapshot.dart';
 import 'emi_models.dart';
 import 'models.dart';
 
@@ -1196,6 +1197,186 @@ class PdfStatementService {
     return document.save();
   }
 
+  Future<void> shareDuesReport({
+    required List<Loan> loans,
+    required List<EmiLoan> emiLoans,
+    required List<CollectionLoan> collectionLoans,
+    required bool isTamil,
+  }) async {
+    await Printing.sharePdf(
+      bytes: await buildDuesReport(
+        loans: loans,
+        emiLoans: emiLoans,
+        collectionLoans: collectionLoans,
+        isTamil: isTamil,
+      ),
+      filename:
+          'LoanTrack-dues-report-${DateFormat('yyyyMMdd').format(DateTime.now())}.pdf',
+    );
+  }
+
+  Future<Uint8List> buildDuesReport({
+    required List<Loan> loans,
+    required List<EmiLoan> emiLoans,
+    required List<CollectionLoan> collectionLoans,
+    required bool isTamil,
+  }) async {
+    final data = buildMoneyReport(
+      loans: loans,
+      emiLoans: emiLoans,
+      collectionLoans: collectionLoans,
+    );
+    final fontData = await rootBundle.load('assets/fonts/NotoSansTamil.ttf');
+    final font = pw.Font.ttf(fontData);
+    final document = pw.Document(
+      theme: pw.ThemeData.withFont(base: font, bold: font),
+    );
+    final now = DateTime.now();
+    final blue = PdfColor.fromHex('#1769FF');
+    final navy = PdfColor.fromHex('#081B3A');
+
+    document.addPage(
+      pw.MultiPage(
+        pageFormat: PdfPageFormat.a4,
+        margin: const pw.EdgeInsets.all(32),
+        header: (_) => pw.Container(
+          padding: const pw.EdgeInsets.only(bottom: 12),
+          decoration: pw.BoxDecoration(
+            border: pw.Border(bottom: pw.BorderSide(color: blue, width: 2)),
+          ),
+          child: pw.Row(
+            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+            children: [
+              pw.Text(
+                isTamil ? 'கடன் நிலுவை அறிக்கை' : 'Dues report',
+                style: pw.TextStyle(
+                  color: navy,
+                  fontSize: 20,
+                  fontWeight: pw.FontWeight.bold,
+                ),
+              ),
+              pw.Text(DateFormat('dd-MM-yyyy').format(now)),
+            ],
+          ),
+        ),
+        build: (_) => [
+          pw.SizedBox(height: 16),
+          if (data.isEmpty)
+            pw.Text(
+              isTamil
+                  ? 'நிலுவை கடன் பதிவுகள் இல்லை.'
+                  : 'No pending loan records.',
+            ),
+          if (data.given.isNotEmpty) ...[
+            pw.Text(
+              isTamil ? 'வசூலிக்க வேண்டியவை' : 'Money to collect',
+              style: pw.TextStyle(
+                color: blue,
+                fontSize: 15,
+                fontWeight: pw.FontWeight.bold,
+              ),
+            ),
+            pw.SizedBox(height: 8),
+            _duesTable(data.given, isTamil, navy),
+            pw.SizedBox(height: 10),
+            _duesTotals(
+              isTamil ? 'மொத்தம் வசூலிக்க வேண்டியது' : 'Total to collect',
+              data.givenPending,
+              navy,
+            ),
+          ],
+          if (data.given.isNotEmpty && data.taken.isNotEmpty)
+            pw.SizedBox(height: 22),
+          if (data.taken.isNotEmpty) ...[
+            pw.Text(
+              isTamil ? 'செலுத்த வேண்டியவை' : 'Money to pay',
+              style: const pw.TextStyle(
+                color: PdfColors.red700,
+                fontSize: 15,
+                fontWeight: pw.FontWeight.bold,
+              ),
+            ),
+            pw.SizedBox(height: 8),
+            _duesTable(data.taken, isTamil, navy),
+            pw.SizedBox(height: 10),
+            _duesTotals(
+              isTamil ? 'மொத்தம் செலுத்த வேண்டியது' : 'Total to pay',
+              data.takenPending,
+              navy,
+            ),
+          ],
+        ],
+        footer: (context) => pw.Align(
+          alignment: pw.Alignment.centerRight,
+          child: pw.Text(
+            '${context.pageNumber} / ${context.pagesCount}',
+            style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700),
+          ),
+        ),
+      ),
+    );
+
+    return document.save();
+  }
+
+  pw.Widget _duesTable(
+    List<MoneyReportRow> rows,
+    bool isTamil,
+    PdfColor navy,
+  ) {
+    return pw.TableHelper.fromTextArray(
+      headers: isTamil
+          ? ['பெயர்', 'தொலைபேசி', 'வகை', 'தொகை', 'வட்டி', 'நிலுவை']
+          : ['Name', 'Phone', 'Type', 'Amount', 'Interest', 'Pending'],
+      data: rows
+          .map((row) => [
+                row.person,
+                row.phone.trim().isEmpty ? '—' : row.phone.trim(),
+                _moneyReportKindLabel(row.kind, isTamil),
+                _money(row.principal),
+                _money(row.interest),
+                _money(row.pending),
+              ])
+          .toList(),
+      headerStyle: const pw.TextStyle(
+        color: PdfColors.white,
+        fontWeight: pw.FontWeight.bold,
+      ),
+      headerDecoration: pw.BoxDecoration(color: navy),
+      cellStyle: const pw.TextStyle(fontSize: 8.5),
+      cellPadding: const pw.EdgeInsets.all(5),
+      columnWidths: {
+        0: const pw.FlexColumnWidth(2.4),
+        1: const pw.FlexColumnWidth(1.8),
+        2: const pw.FlexColumnWidth(1.4),
+        3: const pw.FlexColumnWidth(1.6),
+        4: const pw.FlexColumnWidth(1.5),
+        5: const pw.FlexColumnWidth(1.7),
+      },
+    );
+  }
+
+  pw.Widget _duesTotals(String label, double pending, PdfColor navy) {
+    return pw.Align(
+      alignment: pw.Alignment.centerRight,
+      child: pw.Container(
+        padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: pw.BoxDecoration(
+          color: PdfColor.fromHex('#EEF3FF'),
+          borderRadius: pw.BorderRadius.circular(6),
+        ),
+        child: pw.Text(
+          '$label — ${_money(pending)}',
+          style: pw.TextStyle(
+            color: navy,
+            fontWeight: pw.FontWeight.bold,
+            fontSize: 10,
+          ),
+        ),
+      ),
+    );
+  }
+
   pw.TableRow _emiPdfRow(String label, String value) => pw.TableRow(
         children: [
           pw.Padding(
@@ -1330,6 +1511,13 @@ String _emiStatusLabel(EmiInstallmentStatus status, bool isTamil) =>
         isTamil ? 'பகுதி செலுத்தியது' : 'Partially paid',
       EmiInstallmentStatus.overdue => isTamil ? 'தாமதம்' : 'Overdue',
       EmiInstallmentStatus.pending => isTamil ? 'நிலுவை' : 'Pending',
+    };
+
+String _moneyReportKindLabel(MoneyReportKind kind, bool isTamil) =>
+    switch (kind) {
+      MoneyReportKind.loan => isTamil ? 'கடன்' : 'Loan',
+      MoneyReportKind.emi => 'EMI',
+      MoneyReportKind.collection => isTamil ? 'வசூல்' : 'Collection',
     };
 
 String _monthLabel(String month, bool isTamil) {
