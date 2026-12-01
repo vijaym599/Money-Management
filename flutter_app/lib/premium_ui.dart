@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -629,7 +630,9 @@ class _PremiumAppShellState extends State<PremiumAppShell> {
       builder: (context, constraints) {
         final useRail = constraints.maxWidth >= 900;
         return Scaffold(
+          extendBody: true,
           body: SafeArea(
+            bottom: false,
             child: Row(
               children: [
                 if (useRail)
@@ -2756,37 +2759,49 @@ class _PremiumNavigationBar extends StatelessWidget {
         isTamil ? 'சுயவிவரம்' : 'Profile'
       ),
     ];
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final surface = Theme.of(context).colorScheme.surface;
     return SafeArea(
       top: false,
-      minimum: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-      child: Container(
-        height: 76,
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surface,
-          borderRadius: BorderRadius.circular(28),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x247B2CF3),
-              blurRadius: 28,
-              offset: Offset(0, 10),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            for (var index = 0; index < items.length; index++)
-              Expanded(
-                child: _PremiumNavItem(
-                  icon: items[index].$1,
-                  selectedIcon: items[index].$2,
-                  label: items[index].$3,
-                  selected: selectedIndex == index,
-                  prominent: index == 2,
-                  onTap: () => onChanged(index),
-                ),
+      minimum: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(30),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+          child: Container(
+            height: 76,
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
+            decoration: BoxDecoration(
+              color: surface.withValues(alpha: dark ? 0.55 : 0.60),
+              borderRadius: BorderRadius.circular(30),
+              border: Border.all(
+                color: Colors.white.withValues(alpha: dark ? 0.10 : 0.55),
+                width: 1,
               ),
-          ],
+              boxShadow: [
+                BoxShadow(
+                  color: _accent(context).withValues(alpha: dark ? 0.26 : 0.18),
+                  blurRadius: 30,
+                  offset: const Offset(0, 12),
+                ),
+              ],
+            ),
+            child: Row(
+              children: [
+                for (var index = 0; index < items.length; index++)
+                  Expanded(
+                    child: _PremiumNavItem(
+                      icon: items[index].$1,
+                      selectedIcon: items[index].$2,
+                      label: items[index].$3,
+                      selected: selectedIndex == index,
+                      prominent: index == 2,
+                      onTap: () => onChanged(index),
+                    ),
+                  ),
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -2837,35 +2852,53 @@ class _PremiumNavItem extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                AnimatedScale(
-                  duration: const Duration(milliseconds: 220),
-                  scale: selected ? 1.08 : 1,
-                  child: Container(
-                    width: prominent ? 42 : 30,
-                    height: prominent ? 42 : 30,
-                    decoration: prominent
-                        ? BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [_accent(context), _deepAccent(context)],
-                            ),
-                            shape: BoxShape.circle,
-                            boxShadow: [
-                              BoxShadow(
-                                color: _accent(context).withValues(alpha: .33),
-                                blurRadius: 14,
-                                offset: const Offset(0, 6),
+                AnimatedSlide(
+                  duration: const Duration(milliseconds: 360),
+                  curve: Curves.easeOutBack,
+                  offset: selected ? const Offset(0, -0.18) : Offset.zero,
+                  child: AnimatedScale(
+                    duration: const Duration(milliseconds: 360),
+                    curve: Curves.easeOutBack,
+                    scale: selected ? 1.18 : 1,
+                    child: Container(
+                      width: prominent ? 42 : 30,
+                      height: prominent ? 42 : 30,
+                      decoration: prominent
+                          ? BoxDecoration(
+                              gradient: LinearGradient(
+                                colors: [_accent(context), _deepAccent(context)],
                               ),
-                            ],
-                          )
-                        : null,
-                    child: Icon(
-                      selected ? selectedIcon : icon,
-                      color: prominent
-                          ? Colors.white
+                              shape: BoxShape.circle,
+                              boxShadow: [
+                                BoxShadow(
+                                  color: _accent(context).withValues(alpha: .33),
+                                  blurRadius: 14,
+                                  offset: const Offset(0, 6),
+                                ),
+                              ],
+                            )
                           : selected
-                              ? accent
-                              : Theme.of(context).colorScheme.onSurfaceVariant,
-                      size: prominent ? 21 : 22,
+                              ? BoxDecoration(
+                                  color: accent.withValues(alpha: .14),
+                                  shape: BoxShape.circle,
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: accent.withValues(alpha: .40),
+                                      blurRadius: 16,
+                                      spreadRadius: 1,
+                                    ),
+                                  ],
+                                )
+                              : null,
+                      child: Icon(
+                        selected ? selectedIcon : icon,
+                        color: prominent
+                            ? Colors.white
+                            : selected
+                                ? accent
+                                : Theme.of(context).colorScheme.onSurfaceVariant,
+                        size: prominent ? 21 : 22,
+                      ),
                     ),
                   ),
                 ),
@@ -2882,6 +2915,24 @@ class _PremiumNavItem extends StatelessWidget {
                       fontSize: 10.5,
                       fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
                     ),
+                  ),
+                ),
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 320),
+                  curve: Curves.easeOutBack,
+                  margin: const EdgeInsets.only(top: 2),
+                  width: selected ? 5 : 0,
+                  height: selected ? 5 : 0,
+                  decoration: BoxDecoration(
+                    color: accent,
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: accent.withValues(alpha: .65),
+                        blurRadius: 8,
+                        spreadRadius: 0.5,
+                      ),
+                    ],
                   ),
                 ),
               ],
