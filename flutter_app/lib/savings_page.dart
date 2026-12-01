@@ -245,7 +245,7 @@ class _SavingsPageState extends State<_SavingsPage> {
                     label: _savingsTypeLabel(group.key, isTamil),
                     value: _money(context, group.value),
                     icon: _savingsTypeIcon(group.key),
-                    color: _savingsTypeColor(group.key),
+                    color: _savingsTypeColor(context, group.key),
                   ),
               ],
             ),
@@ -372,7 +372,7 @@ class _SavingsEntryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final daysSinceUpdate = DateTime.now().difference(entry.updatedAt).inDays;
     final needsReview = daysSinceUpdate >= 90;
-    final color = _savingsTypeColor(entry.type);
+    final color = _savingsTypeColor(context, entry.type);
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: _SurfaceCard(
@@ -554,8 +554,8 @@ IconData _savingsTypeIcon(String type) => switch (type) {
       _ => Icons.savings_outlined,
     };
 
-Color _savingsTypeColor(String type) => switch (type) {
-      'bank' => _brandBlue,
+Color _savingsTypeColor(BuildContext context, String type) => switch (type) {
+      'bank' => _accent(context),
       'cash' => _success,
       'fixed_deposit' => const Color(0xFF7E57C2),
       'recurring_deposit' => const Color(0xFF00838F),

@@ -16,9 +16,96 @@ import 'models.dart';
 part 'dashboard_widgets.dart';
 part 'savings_page.dart';
 
-const _brandBlue = Color(0xFF7B2CF3);
-const _brandNavy = Color(0xFF260052);
-const _softBlue = Color(0xFFF2EAFF);
+const defaultAccentKey = 'violet';
+
+class AppAccentOption {
+  const AppAccentOption({
+    required this.key,
+    required this.tamilName,
+    required this.englishName,
+    required this.color,
+  });
+
+  final String key;
+  final String tamilName;
+  final String englishName;
+  final Color color;
+
+  String label(bool isTamil) => isTamil ? tamilName : englishName;
+}
+
+const appAccentOptions = <AppAccentOption>[
+  AppAccentOption(
+    key: 'violet',
+    tamilName: 'ஊதா',
+    englishName: 'Violet',
+    color: Color(0xFF7B2CF3),
+  ),
+  AppAccentOption(
+    key: 'ocean',
+    tamilName: 'கடல் நீலம்',
+    englishName: 'Ocean blue',
+    color: Color(0xFF1769FF),
+  ),
+  AppAccentOption(
+    key: 'emerald',
+    tamilName: 'மரகதம்',
+    englishName: 'Emerald',
+    color: Color(0xFF0F9D76),
+  ),
+  AppAccentOption(
+    key: 'sunset',
+    tamilName: 'சூரியன்',
+    englishName: 'Sunset',
+    color: Color(0xFFF0683E),
+  ),
+  AppAccentOption(
+    key: 'rose',
+    tamilName: 'ரோஜா',
+    englishName: 'Rose',
+    color: Color(0xFFE0447B),
+  ),
+];
+
+bool isAppAccentKey(String? key) =>
+    appAccentOptions.any((option) => option.key == key);
+
+Color appAccentColor(String? key) => appAccentOptions.firstWhere(
+      (option) => option.key == key,
+      orElse: () => appAccentOptions.first,
+    ).color;
+
+Color appAccentOnColor(Color color) =>
+    color.computeLuminance() > 0.42 ? const Color(0xFF14121A) : Colors.white;
+
+Color _accent(BuildContext context) => Theme.of(context).colorScheme.primary;
+
+Color _softAccent(BuildContext context) =>
+    _accent(context).withValues(alpha: .13);
+
+Color _deepAccent(BuildContext context) => _mixColors(_accent(context), Colors.black, .32);
+
+Color _darkAccent(BuildContext context) => _mixColors(_accent(context), Colors.black, .66);
+
+Color _lightAccent(BuildContext context) =>
+    _mixColors(_accent(context), Colors.white, .48);
+
+Color _mixColors(Color base, Color target, double targetWeight) => Color.fromARGB(
+      (base.a * 255.0).round(),
+      _mixChannel(base.r, target.r, targetWeight),
+      _mixChannel(base.g, target.g, targetWeight),
+      _mixChannel(base.b, target.b, targetWeight),
+    );
+
+int _mixChannel(double base, double target, double targetWeight) {
+  final value = ((base * 255) * (1 - targetWeight) +
+          (target * 255) * targetWeight)
+      .round();
+  if (value < 0) return 0;
+  if (value > 255) return 255;
+  return value;
+}
+
 const _success = Color(0xFF16A085);
 const _warning = Color(0xFFFF9F43);
 const _supportName = String.fromEnvironment('SUPPORT_NAME');
@@ -37,9 +124,9 @@ class PremiumSplash extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
         body: DecoratedBox(
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             gradient: LinearGradient(
-              colors: [_brandNavy, Color(0xFF123B8F), _brandBlue],
+              colors: [_darkAccent(context), _deepAccent(context), _accent(context)],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
@@ -62,9 +149,9 @@ class PremiumSplash extends StatelessWidget {
                       ),
                     ],
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.account_balance_wallet_rounded,
-                    color: _brandBlue,
+                    color: _accent(context),
                     size: 38,
                   ),
                 ),
@@ -110,6 +197,7 @@ class PremiumAppShell extends StatefulWidget {
     required this.savings,
     required this.isTamil,
     required this.darkMode,
+    required this.accentKey,
     required this.profileName,
     required this.profilePhone,
     required this.profileImageBase64,
@@ -142,6 +230,7 @@ class PremiumAppShell extends StatefulWidget {
     required this.onDetails,
     required this.onLanguageChanged,
     required this.onThemeChanged,
+    required this.onAccentChanged,
     required this.onProfileSaved,
     required this.onProfileImageChanged,
     required this.appLockEnabled,
@@ -160,6 +249,7 @@ class PremiumAppShell extends StatefulWidget {
   final List<SavingsEntry> savings;
   final bool isTamil;
   final bool darkMode;
+  final String accentKey;
   final String profileName;
   final String profilePhone;
   final String? profileImageBase64;
@@ -194,6 +284,7 @@ class PremiumAppShell extends StatefulWidget {
   final void Function(BuildContext context, Loan loan) onDetails;
   final ValueChanged<String> onLanguageChanged;
   final ValueChanged<bool> onThemeChanged;
+  final ValueChanged<String> onAccentChanged;
   final Future<void> Function(String name, String phone) onProfileSaved;
   final Future<void> Function(String? encodedImage) onProfileImageChanged;
   final bool appLockEnabled;
@@ -212,25 +303,36 @@ class _PremiumAppShellState extends State<PremiumAppShell> {
   late final PageController _pageController;
   late int _currentPage;
   int? _navigationTarget;
+  int? _navigationTargetNav;
+  int _loansPeopleTab = 0;
   String _loansFilter = 'all';
   int _loansFilterVersion = 0;
 
   String _tr(String ta, String en) => widget.isTamil ? ta : en;
 
+  int _viewIndexForNav(int nav) => nav <= 1 ? nav : (nav == 2 ? 1 : nav - 1);
+
+  int get _navIndexForView => _currentPage <= 1
+      ? (_currentPage == 1 ? 1 + _loansPeopleTab : 0)
+      : _currentPage + 1;
+
   @override
   void initState() {
     super.initState();
-    _currentPage = widget.selectedPage;
+    _currentPage = _viewIndexForNav(widget.selectedPage);
+    if (widget.selectedPage == 1 || widget.selectedPage == 2) {
+      _loansPeopleTab = widget.selectedPage - 1;
+    }
     _pageController = PageController(initialPage: _currentPage);
   }
 
   @override
   void didUpdateWidget(covariant PremiumAppShell oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final requestedPage = widget.selectedPage;
-    if (requestedPage != _currentPage && requestedPage != _navigationTarget) {
+    final requestedNav = widget.selectedPage;
+    if (requestedNav != _navIndexForView && requestedNav != _navigationTargetNav) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _animateToPage(requestedPage, notifyParent: false);
+        if (mounted) _animateToPage(requestedNav, notifyParent: false);
       });
     }
   }
@@ -245,23 +347,47 @@ class _PremiumAppShellState extends State<PremiumAppShell> {
     int page, {
     bool notifyParent = true,
   }) async {
-    if (page == _navigationTarget || page == _currentPage) return;
-    _navigationTarget = page;
+    final view = _viewIndexForNav(page);
+    final tabChanged = view == 1 && _loansPeopleTab != page - 1;
+    if (tabChanged) setState(() => _loansPeopleTab = page - 1);
+    if (page == _navigationTargetNav &&
+        view == _currentPage &&
+        !tabChanged) {
+      return;
+    }
+    _navigationTarget = view;
+    _navigationTargetNav = page;
     if (notifyParent) widget.onPageChanged(page);
-    final distance = (page - _currentPage).abs();
-    await _pageController.animateToPage(
-      page,
-      duration: Duration(milliseconds: 280 + math.min(distance, 2) * 45),
-      curve: Curves.easeOutCubic,
-    );
-    if (mounted && _navigationTarget == page) _navigationTarget = null;
+    if (view != _currentPage) {
+      final distance = (view - _currentPage).abs();
+      await _pageController.animateToPage(
+        view,
+        duration: Duration(milliseconds: 280 + math.min(distance, 2) * 45),
+        curve: Curves.easeOutCubic,
+      );
+    }
+    if (mounted && _navigationTargetNav == page) {
+      _navigationTarget = null;
+      _navigationTargetNav = null;
+    }
   }
 
   void _handlePageChanged(int page) {
     if (_currentPage == page) return;
     setState(() => _currentPage = page);
-    widget.onPageChanged(page);
-    if (_navigationTarget == page) _navigationTarget = null;
+    widget.onPageChanged(
+      page == 1 ? 1 + _loansPeopleTab : (page == 0 ? 0 : page + 1),
+    );
+    if (_navigationTarget == page) {
+      _navigationTarget = null;
+      _navigationTargetNav = null;
+    }
+  }
+
+  void _changeLoansPeopleTab(int tab) {
+    if (_loansPeopleTab == tab) return;
+    setState(() => _loansPeopleTab = tab);
+    widget.onPageChanged(1 + tab);
   }
 
   void _openLoansWithFilter(String filter) {
@@ -293,9 +419,9 @@ class _PremiumAppShellState extends State<PremiumAppShell> {
               ),
               const SizedBox(height: 12),
               ListTile(
-                leading: const CircleAvatar(
-                  backgroundColor: _softBlue,
-                  child: Icon(Icons.receipt_long_outlined, color: _brandBlue),
+                leading: CircleAvatar(
+                  backgroundColor: _softAccent(context),
+                  child: Icon(Icons.receipt_long_outlined, color: _accent(context)),
                 ),
                 title: Text(_tr('சாதாரண கடன்', 'Regular loan')),
                 subtitle: Text(_tr(
@@ -306,9 +432,9 @@ class _PremiumAppShellState extends State<PremiumAppShell> {
                 onTap: () => Navigator.pop(sheetContext, 'regular'),
               ),
               ListTile(
-                leading: const CircleAvatar(
-                  backgroundColor: _softBlue,
-                  child: Icon(Icons.event_repeat_rounded, color: _brandBlue),
+                leading: CircleAvatar(
+                  backgroundColor: _softAccent(context),
+                  child: Icon(Icons.event_repeat_rounded, color: _accent(context)),
                 ),
                 title: Text(_tr('EMI கடன்', 'EMI loan')),
                 subtitle: Text(_tr(
@@ -319,9 +445,9 @@ class _PremiumAppShellState extends State<PremiumAppShell> {
                 onTap: () => Navigator.pop(sheetContext, 'emi'),
               ),
               ListTile(
-                leading: const CircleAvatar(
-                  backgroundColor: _softBlue,
-                  child: Icon(Icons.autorenew_rounded, color: _brandBlue),
+                leading: CircleAvatar(
+                  backgroundColor: _softAccent(context),
+                  child: Icon(Icons.autorenew_rounded, color: _accent(context)),
                 ),
                 title: Text(_tr(
                   'வார/மாத வட்டி வசூல்',
@@ -358,6 +484,7 @@ class _PremiumAppShellState extends State<PremiumAppShell> {
     final activeLoans = loans.where((loan) => !loan.isClosed).toList();
     final isTamil = widget.isTamil;
     final darkMode = widget.darkMode;
+    final accentKey = widget.accentKey;
     final profileName = widget.profileName;
     final profilePhone = widget.profilePhone;
     final profileImageBase64 = widget.profileImageBase64;
@@ -388,6 +515,7 @@ class _PremiumAppShellState extends State<PremiumAppShell> {
     final onDetails = widget.onDetails;
     final onLanguageChanged = widget.onLanguageChanged;
     final onThemeChanged = widget.onThemeChanged;
+    final onAccentChanged = widget.onAccentChanged;
     final onProfileSaved = widget.onProfileSaved;
     final onProfileImageChanged = widget.onProfileImageChanged;
     final appLockEnabled = widget.appLockEnabled;
@@ -425,10 +553,14 @@ class _PremiumAppShellState extends State<PremiumAppShell> {
         onOpenLoansFilter: _openLoansWithFilter,
         onBackup: onBackup,
       ),
-      _LoansPage(
+      _LoansPeoplePage(
         loans: loans,
         emiLoans: emiLoans,
         collectionLoans: collectionLoans,
+        activeLoans: activeLoans,
+        activeEmiLoans: emiLoans.where((loan) => !loan.isClosed).toList(),
+        activeCollectionLoans:
+            collectionLoans.where((loan) => !loan.isClosed).toList(),
         isTamil: isTamil,
         onAddLoan: onAddLoan,
         onAddEmiLoan: onAddEmiLoan,
@@ -452,20 +584,8 @@ class _PremiumAppShellState extends State<PremiumAppShell> {
         onCollectionDetails: onCollectionDetails,
         initialFilter: _loansFilter,
         filterVersion: _loansFilterVersion,
-      ),
-      _PeoplePage(
-        loans: activeLoans,
-        emiLoans: emiLoans.where((loan) => !loan.isClosed).toList(),
-        collectionLoans:
-            collectionLoans.where((loan) => !loan.isClosed).toList(),
-        isTamil: isTamil,
-        onEditLoan: onEditLoan,
-        onPayment: onPayment,
-        onEditPhone: onEditPhone,
-        onSharePdf: onSharePdf,
-        onDetails: onDetails,
-        onEmiDetails: onEmiDetails,
-        onCollectionDetails: onCollectionDetails,
+        tab: _loansPeopleTab,
+        onTabChanged: _changeLoansPeopleTab,
       ),
       _SavingsPage(
         savings: savings,
@@ -486,11 +606,13 @@ class _PremiumAppShellState extends State<PremiumAppShell> {
         loans: loans,
         isTamil: isTamil,
         darkMode: darkMode,
+        accentKey: accentKey,
         profileName: profileName,
         profilePhone: profilePhone,
         profileImageBase64: profileImageBase64,
         onLanguageChanged: onLanguageChanged,
         onThemeChanged: onThemeChanged,
+        onAccentChanged: onAccentChanged,
         onProfileSaved: onProfileSaved,
         onProfileImageChanged: onProfileImageChanged,
         appLockEnabled: appLockEnabled,
@@ -512,7 +634,7 @@ class _PremiumAppShellState extends State<PremiumAppShell> {
               children: [
                 if (useRail)
                   _PremiumRail(
-                    selectedIndex: _currentPage,
+                    selectedIndex: _navIndexForView,
                     isTamil: isTamil,
                     onChanged: _animateToPage,
                   ),
@@ -538,15 +660,15 @@ class _PremiumAppShellState extends State<PremiumAppShell> {
           ),
           floatingActionButton: _currentPage == 0 ||
                   _currentPage == 1 ||
-                  _currentPage == 3
+                  _currentPage == 2
               ? FloatingActionButton.extended(
-                  onPressed: _currentPage == 3 ? onAddSavings : _chooseLoanType,
-                  tooltip: _currentPage == 3
+                  onPressed: _currentPage == 2 ? onAddSavings : _chooseLoanType,
+                  tooltip: _currentPage == 2
                       ? _tr('சேமிப்பைச் சேர்', 'Add savings')
                       : _tr('புதிய கடன்', 'New loan'),
                   icon: const Icon(Icons.add_rounded),
                   label: Text(
-                    _currentPage == 3
+                    _currentPage == 2
                         ? _tr('சேமிப்பைச் சேர்', 'Add savings')
                         : _tr('புதிய கடன்', 'New loan'),
                   ),
@@ -555,7 +677,7 @@ class _PremiumAppShellState extends State<PremiumAppShell> {
           bottomNavigationBar: useRail
               ? null
               : _PremiumNavigationBar(
-                  selectedIndex: _currentPage,
+                  selectedIndex: _navIndexForView,
                   isTamil: isTamil,
                   onChanged: _animateToPage,
                 ),
@@ -776,7 +898,7 @@ class _DashboardPage extends StatelessWidget {
                 label: _tr('பெற வேண்டியது', 'Total receivable'),
                 value: _money(context, snapshot.totalReceivable),
                 icon: Icons.call_made_rounded,
-                color: _brandBlue,
+                color: _accent(context),
               ),
               _MetricCard(
                 label: _tr('செலுத்த வேண்டியது', 'Total payable'),
@@ -790,7 +912,7 @@ class _DashboardPage extends StatelessWidget {
                 icon: Icons.schedule_rounded,
                 color: snapshot.regularReceivableInterest > 0
                     ? _success
-                    : _brandBlue,
+                    : _accent(context),
               ),
               _MetricCard(
                 label: _tr('செலுத்த வேண்டிய வட்டி', 'Interest to pay'),
@@ -804,7 +926,7 @@ class _DashboardPage extends StatelessWidget {
                 label: _tr('செயலில் உள்ள கணக்குகள்', 'Active accounts'),
                 value: '${snapshot.activeAccountCount}',
                 icon: Icons.account_balance_wallet_rounded,
-                color: _brandBlue,
+                color: _accent(context),
               ),
               _MetricCard(
                 label: _tr('நிலுவை கணக்குகள்', 'Overdue accounts'),
@@ -819,7 +941,7 @@ class _DashboardPage extends StatelessWidget {
                 value: _money(context, snapshot.regularNetPosition),
                 icon: Icons.balance_rounded,
                 color: snapshot.regularNetPosition >= 0
-                    ? _brandBlue
+                    ? _accent(context)
                     : const Color(0xFFEF5350),
               ),
               _MetricCard(
@@ -845,7 +967,7 @@ class _DashboardPage extends StatelessWidget {
                   '${snapshot.regularCount} ${snapshot.regularCount == 1 ? 'loan' : 'loans'}',
                 ),
                 icon: Icons.account_balance_wallet_rounded,
-                color: _brandBlue,
+                color: _accent(context),
                 onTap: () => onOpenLoansFilter('regular'),
               ),
               _LoanCategoryCard(
@@ -982,6 +1104,234 @@ class _DashboardPage extends StatelessWidget {
   }
 }
 
+class _LoansPeoplePage extends StatefulWidget {
+  const _LoansPeoplePage({
+    required this.loans,
+    required this.emiLoans,
+    required this.collectionLoans,
+    required this.activeLoans,
+    required this.activeEmiLoans,
+    required this.activeCollectionLoans,
+    required this.isTamil,
+    required this.onAddLoan,
+    required this.onAddEmiLoan,
+    required this.onAddCollectionLoan,
+    required this.onEditLoan,
+    required this.onPayment,
+    required this.onEmiPayment,
+    required this.onCollectionPayment,
+    required this.onEditPhone,
+    required this.onSharePdf,
+    required this.onEmiSharePdf,
+    required this.onCollectionSharePdf,
+    required this.onClose,
+    required this.onEmiClose,
+    required this.onCollectionSettle,
+    required this.onCollectionDelete,
+    required this.onDelete,
+    required this.onEmiDelete,
+    required this.onDetails,
+    required this.onEmiDetails,
+    required this.onCollectionDetails,
+    required this.initialFilter,
+    required this.filterVersion,
+    required this.tab,
+    required this.onTabChanged,
+  });
+
+  final List<Loan> loans;
+  final List<EmiLoan> emiLoans;
+  final List<CollectionLoan> collectionLoans;
+  final List<Loan> activeLoans;
+  final List<EmiLoan> activeEmiLoans;
+  final List<CollectionLoan> activeCollectionLoans;
+  final bool isTamil;
+  final VoidCallback onAddLoan;
+  final VoidCallback onAddEmiLoan;
+  final VoidCallback onAddCollectionLoan;
+  final ValueChanged<Loan> onEditLoan;
+  final ValueChanged<Loan> onPayment;
+  final ValueChanged<EmiLoan> onEmiPayment;
+  final ValueChanged<CollectionLoan> onCollectionPayment;
+  final ValueChanged<Loan> onEditPhone;
+  final ValueChanged<Loan> onSharePdf;
+  final ValueChanged<EmiLoan> onEmiSharePdf;
+  final ValueChanged<CollectionLoan> onCollectionSharePdf;
+  final ValueChanged<Loan> onClose;
+  final ValueChanged<EmiLoan> onEmiClose;
+  final ValueChanged<CollectionLoan> onCollectionSettle;
+  final ValueChanged<CollectionLoan> onCollectionDelete;
+  final ValueChanged<Loan> onDelete;
+  final ValueChanged<EmiLoan> onEmiDelete;
+  final void Function(BuildContext, Loan) onDetails;
+  final void Function(BuildContext, EmiLoan) onEmiDetails;
+  final void Function(BuildContext, CollectionLoan) onCollectionDetails;
+  final String initialFilter;
+  final int filterVersion;
+  final int tab;
+  final ValueChanged<int> onTabChanged;
+
+  @override
+  State<_LoansPeoplePage> createState() => _LoansPeoplePageState();
+}
+
+class _LoansPeoplePageState extends State<_LoansPeoplePage>
+    with AutomaticKeepAliveClientMixin<_LoansPeoplePage> {
+  late int _tab;
+
+  String _tr(String ta, String en) => widget.isTamil ? ta : en;
+
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  void initState() {
+    super.initState();
+    _tab = widget.tab;
+  }
+
+  @override
+  void didUpdateWidget(covariant _LoansPeoplePage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.tab != _tab) setState(() => _tab = widget.tab);
+  }
+
+  void _selectTab(int tab) {
+    if (_tab == tab) return;
+    setState(() => _tab = tab);
+    widget.onTabChanged(tab);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    final activeCount = widget.activeLoans.length +
+        widget.activeEmiLoans.length +
+        widget.activeCollectionLoans.length;
+    final closedCount = widget.loans.where((loan) => loan.isClosed).length +
+        widget.emiLoans.where((loan) => loan.isClosed).length +
+        widget.collectionLoans.where((loan) => loan.isClosed).length;
+    final peopleCount = <String>{
+      ...widget.activeLoans.map((loan) => loan.person),
+      ...widget.activeEmiLoans.map((loan) => loan.person),
+      ...widget.activeCollectionLoans.map((loan) => loan.person),
+    }.length;
+    final showPeople = _tab == 1;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _TopHeader(
+          title: showPeople
+              ? _tr('நபர்கள்', 'People')
+              : _tr('கடன்கள்', 'Loans'),
+          subtitle: showPeople
+              ? _tr('$peopleCount தொடர்புகள்', '$peopleCount financial contacts')
+              : _tr(
+                  '$activeCount செயலில் • $closedCount மூடப்பட்டது',
+                  '$activeCount active • $closedCount closed',
+                ),
+          trailing: showPeople
+              ? null
+              : IconButton.filledTonal(
+                  tooltip: _tr('புதிய கடன்', 'New loan'),
+                  onPressed: widget.onAddLoan,
+                  icon: const Icon(Icons.add_rounded),
+                ),
+        ),
+        const SizedBox(height: 16),
+        _LoansPeopleTabs(
+          selected: _tab,
+          isTamil: widget.isTamil,
+          onChanged: _selectTab,
+        ),
+        const SizedBox(height: 16),
+        Expanded(
+          child: IndexedStack(
+            index: _tab,
+            children: [
+              _LoansPage(
+                loans: widget.loans,
+                emiLoans: widget.emiLoans,
+                collectionLoans: widget.collectionLoans,
+                isTamil: widget.isTamil,
+                onAddLoan: widget.onAddLoan,
+                onAddEmiLoan: widget.onAddEmiLoan,
+                onAddCollectionLoan: widget.onAddCollectionLoan,
+                onEditLoan: widget.onEditLoan,
+                onPayment: widget.onPayment,
+                onEmiPayment: widget.onEmiPayment,
+                onCollectionPayment: widget.onCollectionPayment,
+                onEditPhone: widget.onEditPhone,
+                onSharePdf: widget.onSharePdf,
+                onEmiSharePdf: widget.onEmiSharePdf,
+                onCollectionSharePdf: widget.onCollectionSharePdf,
+                onClose: widget.onClose,
+                onEmiClose: widget.onEmiClose,
+                onCollectionSettle: widget.onCollectionSettle,
+                onCollectionDelete: widget.onCollectionDelete,
+                onDelete: widget.onDelete,
+                onEmiDelete: widget.onEmiDelete,
+                onDetails: widget.onDetails,
+                onEmiDetails: widget.onEmiDetails,
+                onCollectionDetails: widget.onCollectionDetails,
+                initialFilter: widget.initialFilter,
+                filterVersion: widget.filterVersion,
+              ),
+              _PeoplePage(
+                loans: widget.activeLoans,
+                emiLoans: widget.activeEmiLoans,
+                collectionLoans: widget.activeCollectionLoans,
+                isTamil: widget.isTamil,
+                onEditLoan: widget.onEditLoan,
+                onPayment: widget.onPayment,
+                onEditPhone: widget.onEditPhone,
+                onSharePdf: widget.onSharePdf,
+                onDetails: widget.onDetails,
+                onEmiDetails: widget.onEmiDetails,
+                onCollectionDetails: widget.onCollectionDetails,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _LoansPeopleTabs extends StatelessWidget {
+  const _LoansPeopleTabs({
+    required this.selected,
+    required this.isTamil,
+    required this.onChanged,
+  });
+
+  final int selected;
+  final bool isTamil;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: SegmentedButton<int>(
+          showSelectedIcon: false,
+          segments: [
+            ButtonSegment<int>(
+              value: 0,
+              label: Text(isTamil ? 'கடன் பட்டியல்' : 'Loan list'),
+              icon: const Icon(Icons.list_alt_rounded),
+            ),
+            ButtonSegment<int>(
+              value: 1,
+              label: Text(isTamil ? 'நபர் பட்டியல்' : 'People list'),
+              icon: const Icon(Icons.groups_2_outlined),
+            ),
+          ],
+          selected: {selected},
+          onSelectionChanged: (value) => onChanged(value.first),
+        ),
+      );
+}
+
 class _LoansPage extends StatefulWidget {
   const _LoansPage({
     required this.loans,
@@ -1070,12 +1420,6 @@ class _LoansPageState extends State<_LoansPage>
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final activeCount = widget.loans.where((loan) => !loan.isClosed).length +
-        widget.emiLoans.where((loan) => !loan.isClosed).length +
-        widget.collectionLoans.where((loan) => !loan.isClosed).length;
-    final closedCount = widget.loans.where((loan) => loan.isClosed).length +
-        widget.emiLoans.where((loan) => loan.isClosed).length +
-        widget.collectionLoans.where((loan) => loan.isClosed).length;
     final shown = widget.loans.where((loan) {
       final directionMatches = switch (_filter) {
         'regular' => !loan.isClosed && loan.rate > 0,
@@ -1108,19 +1452,6 @@ class _LoansPageState extends State<_LoansPage>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _TopHeader(
-            title: _tr('கடன்கள்', 'Loans'),
-            subtitle: _tr(
-              '$activeCount செயலில் • $closedCount மூடப்பட்டது',
-              '$activeCount active • $closedCount closed',
-            ),
-            trailing: IconButton.filledTonal(
-              tooltip: _tr('புதிய கடன்', 'New loan'),
-              onPressed: widget.onAddLoan,
-              icon: const Icon(Icons.add_rounded),
-            ),
-          ),
-          const SizedBox(height: 20),
           TextField(
             onChanged: (value) => setState(() => _query = value.trim()),
             decoration: InputDecoration(
@@ -1477,14 +1808,6 @@ class _PeoplePage extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _TopHeader(
-            title: _tr('நபர்கள்', 'People'),
-            subtitle: _tr(
-              '${peopleNames.length} தொடர்புகள்',
-              '${peopleNames.length} financial contacts',
-            ),
-          ),
-          const SizedBox(height: 22),
           if (!hasPeople)
             _PremiumEmptyState(
               title: _tr('நபர்கள் இல்லை', 'No people yet'),
@@ -1498,7 +1821,7 @@ class _PeoplePage extends StatelessWidget {
               _PeopleSectionHeader(
                 title: _tr('சாதாரண கடன்கள்', 'Normal loans'),
                 icon: Icons.account_balance_wallet_rounded,
-                color: _brandBlue,
+                color: _accent(context),
                 count: normal.length,
               ),
               const SizedBox(height: 10),
@@ -1695,11 +2018,11 @@ Future<void> _showPersonLoanPicker(
               for (final option in options)
                 ListTile(
                   leading: CircleAvatar(
-                    backgroundColor: _softBlue,
+                    backgroundColor: _softAccent(context),
                     child: Text(
                       _initial(title),
-                      style: const TextStyle(
-                        color: _brandBlue,
+                      style: TextStyle(
+                        color: _accent(context),
                         fontWeight: FontWeight.w800,
                       ),
                     ),
@@ -1873,7 +2196,7 @@ class _AdvancedAnalyticsCard extends StatelessWidget {
               _AnalyticsMetric(
                 label: _tr('வட்டி வசூல் விகிதம்', 'Interest collection'),
                 value: '${report.interestCollectionRate.toStringAsFixed(1)}%',
-                color: _brandBlue,
+                color: _accent(context),
               ),
               _AnalyticsMetric(
                 label: _tr('முதல்தொகை மீட்பு', 'Principal recovery'),
@@ -1924,10 +2247,10 @@ class _AdvancedAnalyticsCard extends StatelessWidget {
                 contentPadding: EdgeInsets.zero,
                 leading: CircleAvatar(
                   radius: 17,
-                  backgroundColor: _softBlue,
+                  backgroundColor: _softAccent(context),
                   child: Text('${index + 1}',
-                      style: const TextStyle(
-                          color: _brandBlue, fontWeight: FontWeight.w800)),
+                      style: TextStyle(
+                          color: _accent(context), fontWeight: FontWeight.w800)),
                 ),
                 title: Text(report.topPeople[index].person),
                 trailing: Text(
@@ -2011,11 +2334,13 @@ class _ProfilePage extends StatefulWidget {
     required this.loans,
     required this.isTamil,
     required this.darkMode,
+    required this.accentKey,
     required this.profileName,
     required this.profilePhone,
     required this.profileImageBase64,
     required this.onLanguageChanged,
     required this.onThemeChanged,
+    required this.onAccentChanged,
     required this.onProfileSaved,
     required this.onProfileImageChanged,
     required this.appLockEnabled,
@@ -2030,11 +2355,13 @@ class _ProfilePage extends StatefulWidget {
   final List<Loan> loans;
   final bool isTamil;
   final bool darkMode;
+  final String accentKey;
   final String profileName;
   final String profilePhone;
   final String? profileImageBase64;
   final ValueChanged<String> onLanguageChanged;
   final ValueChanged<bool> onThemeChanged;
+  final ValueChanged<String> onAccentChanged;
   final Future<void> Function(String name, String phone) onProfileSaved;
   final Future<void> Function(String? encodedImage) onProfileImageChanged;
   final bool appLockEnabled;
@@ -2486,7 +2813,7 @@ class _PremiumNavItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final accent = dark ? const Color(0xFFC9A7FF) : _brandBlue;
+    final accent = dark ? _lightAccent(context) : _accent(context);
     return Semantics(
       button: true,
       selected: selected,
@@ -2500,7 +2827,7 @@ class _PremiumNavItem extends StatelessWidget {
           curve: Curves.easeOutCubic,
           decoration: BoxDecoration(
             color: selected && !prominent
-                ? (dark ? _brandBlue.withValues(alpha: .22) : _softBlue)
+                ? (dark ? _accent(context).withValues(alpha: .22) : _softAccent(context))
                 : Colors.transparent,
             borderRadius: BorderRadius.circular(18),
           ),
@@ -2517,16 +2844,16 @@ class _PremiumNavItem extends StatelessWidget {
                     width: prominent ? 42 : 30,
                     height: prominent ? 42 : 30,
                     decoration: prominent
-                        ? const BoxDecoration(
+                        ? BoxDecoration(
                             gradient: LinearGradient(
-                              colors: [_brandBlue, Color(0xFF9D4DFF)],
+                              colors: [_accent(context), _deepAccent(context)],
                             ),
                             shape: BoxShape.circle,
                             boxShadow: [
                               BoxShadow(
-                                color: Color(0x557B2CF3),
+                                color: _accent(context).withValues(alpha: .33),
                                 blurRadius: 14,
-                                offset: Offset(0, 6),
+                                offset: const Offset(0, 6),
                               ),
                             ],
                           )
@@ -2595,7 +2922,7 @@ class _PremiumRail extends StatelessWidget {
               width: 46,
               height: 46,
               decoration: BoxDecoration(
-                color: _brandBlue,
+                color: _accent(context),
                 borderRadius: BorderRadius.circular(15),
               ),
               child: const Icon(
@@ -2790,7 +3117,7 @@ class _EmiDashboardCard extends StatelessWidget {
               _AnalyticsMetric(
                 label: _tr('மொத்த மாத EMI', 'Total monthly EMI'),
                 value: _money(context, totalEmi),
-                color: _brandBlue,
+                color: _accent(context),
               ),
               _AnalyticsMetric(
                 label: _tr('வசூலான தொகை', 'Collected amount'),
@@ -2805,7 +3132,7 @@ class _EmiDashboardCard extends StatelessWidget {
               _AnalyticsMetric(
                 label: _tr('வட்டி வருமானம்', 'Interest earned'),
                 value: _money(context, interestEarned),
-                color: _brandBlue,
+                color: _accent(context),
               ),
               _AnalyticsMetric(
                 label: _tr('அடுத்த 30 நாள் தவணை', 'Upcoming dues (30d)'),
@@ -2845,17 +3172,17 @@ class _BalanceHero extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [_brandBlue, Color(0xFF5B0FC6), _brandNavy],
+        gradient: LinearGradient(
+          colors: [_accent(context), _deepAccent(context), _darkAccent(context)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(30),
-        boxShadow: const [
+        boxShadow: [
           BoxShadow(
-            color: Color(0x4D7B2CF3),
+            color: _accent(context).withValues(alpha: .3),
             blurRadius: 32,
-            offset: Offset(0, 15),
+            offset: const Offset(0, 15),
           ),
         ],
       ),
@@ -3079,10 +3406,10 @@ class _QuickAction extends StatelessWidget {
                     width: 44,
                     height: 44,
                     decoration: BoxDecoration(
-                      color: _softBlue,
+                      color: _softAccent(context),
                       borderRadius: BorderRadius.circular(13),
                     ),
-                    child: Icon(icon, color: _brandBlue, size: 20),
+                    child: Icon(icon, color: _accent(context), size: 20),
                   ),
                   const SizedBox(height: 7),
                   Text(
@@ -3397,7 +3724,7 @@ class _EmiLoanCard extends StatelessWidget {
             ? _success
             : overdue > .009
                 ? const Color(0xFFEF5350)
-                : _brandBlue;
+                : _accent(context);
     final progress = loan.totalRepayment <= .009
         ? 0.0
         : (loan.totalPaid / loan.totalRepayment).clamp(0.0, 1.0);
@@ -3681,7 +4008,7 @@ class _PremiumLoanCard extends StatelessWidget {
     final overdue = loan.overdueInterest(today: now);
     final isGiven = loan.direction == 'given';
     final interestFree = loan.rate <= 0;
-    final accent = interestFree ? _success : (isGiven ? _brandBlue : _warning);
+    final accent = interestFree ? _success : (isGiven ? _accent(context) : _warning);
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: _SurfaceCard(
@@ -4016,11 +4343,11 @@ class _PersonTile extends StatelessWidget {
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
       leading: CircleAvatar(
-        backgroundColor: _softBlue,
+        backgroundColor: _softAccent(context),
         child: Text(
           _initial(name),
           style:
-              const TextStyle(color: _brandBlue, fontWeight: FontWeight.w800),
+              TextStyle(color: _accent(context), fontWeight: FontWeight.w800),
         ),
       ),
       title: Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -4081,7 +4408,11 @@ class _AllocationCard extends StatelessWidget {
                   width: 116,
                   height: 116,
                   child: CustomPaint(
-                    painter: _DonutPainter(lent: lent, borrowed: borrowed),
+                    painter: _DonutPainter(
+                      lent: lent,
+                      borrowed: borrowed,
+                      accent: _accent(context),
+                    ),
                     child: Center(
                       child: Text(
                         '${lent + borrowed == 0 ? 0 : (lent / (lent + borrowed) * 100).round()}%',
@@ -4098,7 +4429,7 @@ class _AllocationCard extends StatelessWidget {
                   child: Column(
                     children: [
                       _LegendRow(
-                        color: _brandBlue,
+                        color: _accent(context),
                         label: isTamil ? 'கொடுத்தது' : 'Lent',
                         value: _money(context, lent),
                       ),
@@ -4132,7 +4463,7 @@ class _AccountMixCard extends StatelessWidget {
     final tiles = [
       _AccountMixTile(
         icon: Icons.account_balance_wallet_outlined,
-        color: _brandBlue,
+        color: _accent(context),
         label: _tr('வழக்கமான கடன்', 'Regular loans'),
         value: _money(
           context,
@@ -4311,12 +4642,12 @@ class _InterestOverviewCard extends StatelessWidget {
             _ReportValue(
               label: isTamil ? 'நிகர வட்டி' : 'Net interest',
               value: _money(context, report.netInterest),
-              color: _brandBlue,
+              color: _accent(context),
               icon: Icons.balance_rounded,
             ),
             const SizedBox(height: 14),
             _LegendRow(
-              color: _brandBlue,
+              color: _accent(context),
               label: isTamil ? 'கடன் வட்டி' : 'Loan interest',
               value: _money(
                 context,
@@ -4396,7 +4727,7 @@ class _MonthlyChartCard extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               _ChartLegend(
-                color: _brandBlue,
+                color: _accent(context),
                 label: isTamil ? 'பெற்றது' : 'Earned',
               ),
               const SizedBox(width: 18),
@@ -4434,9 +4765,10 @@ class _MonthBars extends StatelessWidget {
                 duration: const Duration(milliseconds: 500),
                 width: 12,
                 height: height(report.earned),
-                decoration: const BoxDecoration(
-                  color: _brandBlue,
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(5)),
+                decoration: BoxDecoration(
+                  color: _accent(context),
+                  borderRadius:
+                      const BorderRadius.vertical(top: Radius.circular(5)),
                 ),
               ),
               const SizedBox(width: 4),
@@ -4460,10 +4792,15 @@ class _MonthBars extends StatelessWidget {
 }
 
 class _DonutPainter extends CustomPainter {
-  const _DonutPainter({required this.lent, required this.borrowed});
+  const _DonutPainter({
+    required this.lent,
+    required this.borrowed,
+    required this.accent,
+  });
 
   final double lent;
   final double borrowed;
+  final Color accent;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -4483,7 +4820,7 @@ class _DonutPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = stroke
       ..strokeCap = StrokeCap.round
-      ..color = _brandBlue;
+      ..color = accent;
     final borrowedPaint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = stroke
@@ -4599,12 +4936,12 @@ class _PremiumEmptyState extends StatelessWidget {
                 width: 60,
                 height: 60,
                 decoration: BoxDecoration(
-                  color: _softBlue,
+                  color: _softAccent(context),
                   borderRadius: BorderRadius.circular(20),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.account_balance_wallet_outlined,
-                  color: _brandBlue,
+                  color: _accent(context),
                   size: 30,
                 ),
               ),
@@ -4683,7 +5020,7 @@ class _ProfileHero extends StatelessWidget {
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
           gradient:
-              const LinearGradient(colors: [_brandNavy, Color(0xFF1348B8)]),
+              LinearGradient(colors: [_darkAccent(context), _deepAccent(context)]),
           borderRadius: BorderRadius.circular(24),
         ),
         child: Row(
@@ -4709,11 +5046,11 @@ class _ProfileHero extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: Colors.white,
                       shape: BoxShape.circle,
-                      border: Border.all(color: _brandBlue, width: 2),
+                      border: Border.all(color: _accent(context), width: 2),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.camera_alt_rounded,
-                      color: _brandBlue,
+                      color: _accent(context),
                       size: 13,
                     ),
                   ),
@@ -4792,13 +5129,13 @@ class _ProfileAvatar extends StatelessWidget {
       child: CircleAvatar(
         key: ValueKey(encodedImage ?? name),
         radius: radius,
-        backgroundColor: _softBlue,
+        backgroundColor: _softAccent(context),
         backgroundImage: image,
         child: image == null
             ? Text(
                 _initial(name.isEmpty ? 'U' : name),
                 style: TextStyle(
-                  color: _brandBlue,
+                  color: _accent(context),
                   fontSize: radius * .7,
                   fontWeight: FontWeight.w900,
                 ),
@@ -4843,10 +5180,10 @@ class _SettingsIcon extends StatelessWidget {
         width: 42,
         height: 42,
         decoration: BoxDecoration(
-          color: _softBlue,
+          color: _softAccent(context),
           borderRadius: BorderRadius.circular(13),
         ),
-        child: Icon(icon, color: _brandBlue, size: 21),
+        child: Icon(icon, color: _accent(context), size: 21),
       );
 }
 
@@ -5057,12 +5394,12 @@ class _TransactionTile extends StatelessWidget {
         width: 42,
         height: 42,
         decoration: BoxDecoration(
-          color: (isInterest ? _brandBlue : _success).withValues(alpha: .1),
+          color: (isInterest ? _accent(context) : _success).withValues(alpha: .1),
           borderRadius: BorderRadius.circular(14),
         ),
         child: Icon(
           isInterest ? Icons.percent_rounded : Icons.payments_outlined,
-          color: isInterest ? _brandBlue : _success,
+          color: isInterest ? _accent(context) : _success,
           size: 20,
         ),
       ),
@@ -5357,8 +5694,8 @@ class _InterestCalculatorSheetState extends State<_InterestCalculatorSheet> {
                   width: double.infinity,
                   padding: const EdgeInsets.all(18),
                   decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                        colors: [_brandBlue, Color(0xFF0A3EAA)]),
+                    gradient: LinearGradient(
+                        colors: [_accent(context), _deepAccent(context)]),
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Column(
@@ -5588,10 +5925,10 @@ class _CollectionDashboardCard extends StatelessWidget {
                   width: 42,
                   height: 42,
                   decoration: BoxDecoration(
-                    color: _softBlue,
+                    color: _softAccent(context),
                     borderRadius: BorderRadius.circular(13),
                   ),
-                  child: const Icon(Icons.autorenew_rounded, color: _brandBlue),
+                  child: Icon(Icons.autorenew_rounded, color: _accent(context)),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -5702,7 +6039,7 @@ class _CollectionLoanCard extends StatelessWidget {
     final isGiven = loan.direction == 'given';
     final accent = loan.isClosed
         ? Theme.of(context).colorScheme.outline
-        : (isGiven ? _brandBlue : _warning);
+        : (isGiven ? _accent(context) : _warning);
     final statusColor = loan.isClosed
         ? Theme.of(context).colorScheme.outline
         : (overdue > .009 ? const Color(0xFFEF5350) : _success);

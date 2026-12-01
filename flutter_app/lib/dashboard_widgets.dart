@@ -195,7 +195,7 @@ class _DashboardAttentionCard extends StatelessWidget {
                   child: _DashboardAttentionStat(
                     label: _tr('30 நாட்கள்', '30 days'),
                     value: '${snapshot.upcomingCount}',
-                    color: _brandBlue,
+                    color: _accent(context),
                   ),
                 ),
               ],
@@ -298,13 +298,13 @@ class _DashboardDueTile extends StatelessWidget {
           leading: CircleAvatar(
             radius: 20,
             backgroundColor:
-                (item.isOverdue ? const Color(0xFFEF5350) : _brandBlue)
+                (item.isOverdue ? const Color(0xFFEF5350) : _accent(context))
                     .withValues(alpha: .11),
             child: Icon(
               item.isOverdue
                   ? Icons.warning_amber_rounded
                   : Icons.event_available_outlined,
-              color: item.isOverdue ? const Color(0xFFEF5350) : _brandBlue,
+              color: item.isOverdue ? const Color(0xFFEF5350) : _accent(context),
               size: 19,
             ),
           ),
@@ -321,7 +321,7 @@ class _DashboardDueTile extends StatelessWidget {
               _StatusPill(
                 text: _dashboardAccountKindText(item.kind, isTamil),
                 color: item.kind == DashboardAccountKind.loan
-                    ? _brandBlue
+                    ? _accent(context)
                     : item.kind == DashboardAccountKind.emi
                         ? const Color(0xFF3D7EFF)
                         : _success,
@@ -412,7 +412,7 @@ class _DashboardActivityTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = entry.category == 'interest' ? _brandBlue : _success;
+    final color = entry.category == 'interest' ? _accent(context) : _success;
     final amount = _money(context, entry.amount);
     return Semantics(
       label:
@@ -448,7 +448,7 @@ class _DashboardActivityTile extends StatelessWidget {
             _StatusPill(
               text: _dashboardAccountKindText(entry.kind, isTamil),
               color: entry.kind == DashboardAccountKind.loan
-                  ? _brandBlue
+                  ? _accent(context)
                   : entry.kind == DashboardAccountKind.emi
                       ? const Color(0xFF3D7EFF)
                       : _success,
@@ -551,7 +551,7 @@ class _DashboardSavingsTile extends StatelessWidget {
                 child: LinearProgressIndicator(
                   value: entry.progress,
                   minHeight: 6,
-                  backgroundColor: _softBlue,
+                  backgroundColor: _softAccent(context),
                   color: _success,
                 ),
               ),
@@ -918,10 +918,10 @@ class _DashboardNotificationTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListTile(
         leading: CircleAvatar(
-          backgroundColor: overdue ? const Color(0xFFFFE8E8) : _softBlue,
+          backgroundColor: overdue ? const Color(0xFFFFE8E8) : _softAccent(context),
           child: Icon(
             overdue ? Icons.warning_amber_rounded : Icons.event_outlined,
-            color: overdue ? const Color(0xFFDC3C3C) : _brandBlue,
+            color: overdue ? const Color(0xFFDC3C3C) : _accent(context),
           ),
         ),
         title: Text(item.person),

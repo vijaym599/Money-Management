@@ -35,6 +35,7 @@ const _nameKey = 'kadan-kanakku-profile-name';
 const _phoneKey = 'kadan-kanakku-profile-phone';
 const _profileImageKey = 'kadan-kanakku-profile-image-v1';
 const _notificationsKey = 'kadan-kanakku-notifications';
+const _accentPrefsKey = 'kadan-kanakku-accent';
 
 class _SmoothPageTransitionsBuilder extends PageTransitionsBuilder {
   const _SmoothPageTransitionsBuilder();
@@ -88,6 +89,7 @@ class _KadanKanakkuAppState extends State<KadanKanakkuApp>
   bool _locked = false;
   bool _authenticating = false;
   String _language = 'en';
+  String _accentKey = defaultAccentKey;
   String _profileName = '';
   String _profilePhone = '';
   String? _profileImageBase64;
@@ -309,6 +311,10 @@ class _KadanKanakkuAppState extends State<KadanKanakkuApp>
         _collectionLoans = collectionLoans;
         _savings = savings;
         _language = preferences.getString(_languageKey) == 'ta' ? 'ta' : 'en';
+        final storedAccent = preferences.getString(_accentPrefsKey);
+        _accentKey = isAppAccentKey(storedAccent)
+            ? storedAccent!
+            : defaultAccentKey;
         _darkMode = preferences.getBool(_themeKey) ?? false;
         _profileName = preferences.getString(_nameKey) ?? '';
         _profilePhone = preferences.getString(_phoneKey) ?? '';
@@ -1269,6 +1275,12 @@ class _KadanKanakkuAppState extends State<KadanKanakkuApp>
     setState(() => _darkMode = darkMode);
   }
 
+  Future<void> _changeAccent(String accentKey) async {
+    if (!isAppAccentKey(accentKey) || accentKey == _accentKey) return;
+    if (!await _store(_accentPrefsKey, accentKey) || !mounted) return;
+    setState(() => _accentKey = accentKey);
+  }
+
   Future<void> _saveProfile(String name, String phone) async {
     try {
       final preferences = await SharedPreferences.getInstance();
@@ -1843,7 +1855,7 @@ class _KadanKanakkuAppState extends State<KadanKanakkuApp>
   Widget build(BuildContext context) {
     final locale = Locale(_language);
     final colors = ColorScheme.fromSeed(
-      seedColor: const Color(0xff7b2cf3),
+      seedColor: appAccentColor(_accentKey),
       brightness: _darkMode ? Brightness.dark : Brightness.light,
       surface: _darkMode ? const Color(0xff171020) : Colors.white,
     );
@@ -1994,6 +2006,7 @@ class _KadanKanakkuAppState extends State<KadanKanakkuApp>
                       savings: _savings,
                       isTamil: _isTamil,
                       darkMode: _darkMode,
+                      accentKey: _accentKey,
                       profileName: _profileName,
                       profilePhone: _profilePhone,
                       profileImageBase64: _profileImageBase64,
@@ -2037,6 +2050,7 @@ class _KadanKanakkuAppState extends State<KadanKanakkuApp>
                       ),
                       onLanguageChanged: _changeLanguage,
                       onThemeChanged: _changeTheme,
+                      onAccentChanged: _changeAccent,
                       onProfileSaved: _saveProfile,
                       onProfileImageChanged: _saveProfileImage,
                       appLockEnabled: _appLockEnabled,
