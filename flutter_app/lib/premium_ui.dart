@@ -71,10 +71,12 @@ const appAccentOptions = <AppAccentOption>[
 bool isAppAccentKey(String? key) =>
     appAccentOptions.any((option) => option.key == key);
 
-Color appAccentColor(String? key) => appAccentOptions.firstWhere(
+Color appAccentColor(String? key) => appAccentOptions
+    .firstWhere(
       (option) => option.key == key,
       orElse: () => appAccentOptions.first,
-    ).color;
+    )
+    .color;
 
 Color appAccentOnColor(Color color) =>
     color.computeLuminance() > 0.42 ? const Color(0xFF14121A) : Colors.white;
@@ -84,14 +86,17 @@ Color _accent(BuildContext context) => Theme.of(context).colorScheme.primary;
 Color _softAccent(BuildContext context) =>
     _accent(context).withValues(alpha: .13);
 
-Color _deepAccent(BuildContext context) => _mixColors(_accent(context), Colors.black, .32);
+Color _deepAccent(BuildContext context) =>
+    _mixColors(_accent(context), Colors.black, .32);
 
-Color _darkAccent(BuildContext context) => _mixColors(_accent(context), Colors.black, .66);
+Color _darkAccent(BuildContext context) =>
+    _mixColors(_accent(context), Colors.black, .66);
 
 Color _lightAccent(BuildContext context) =>
     _mixColors(_accent(context), Colors.white, .48);
 
-Color _mixColors(Color base, Color target, double targetWeight) => Color.fromARGB(
+Color _mixColors(Color base, Color target, double targetWeight) =>
+    Color.fromARGB(
       (base.a * 255.0).round(),
       _mixChannel(base.r, target.r, targetWeight),
       _mixChannel(base.g, target.g, targetWeight),
@@ -99,12 +104,69 @@ Color _mixColors(Color base, Color target, double targetWeight) => Color.fromARG
     );
 
 int _mixChannel(double base, double target, double targetWeight) {
-  final value = ((base * 255) * (1 - targetWeight) +
-          (target * 255) * targetWeight)
-      .round();
+  final value =
+      ((base * 255) * (1 - targetWeight) + (target * 255) * targetWeight)
+          .round();
   if (value < 0) return 0;
   if (value > 255) return 255;
   return value;
+}
+
+const _navRailBreakpoint = 900.0;
+const _compactNavBreakpoint = 380.0;
+const _navBarRadius = 30.0;
+const _navBarHeight = 76.0;
+const _compactNavBarHeight = 68.0;
+const _navAnimationDuration = Duration(milliseconds: 280);
+
+enum _PremiumDestination {
+  home(Icons.home_outlined, Icons.home_rounded, 'முகப்பு', 'Home'),
+  loans(
+    Icons.account_balance_wallet_outlined,
+    Icons.account_balance_wallet_rounded,
+    'கடன்கள்',
+    'Loans',
+  ),
+  people(
+      Icons.people_outline_rounded, Icons.people_rounded, 'நபர்கள்', 'People'),
+  savings(Icons.savings_outlined, Icons.savings_rounded, 'சேமிப்பு', 'Savings'),
+  reports(
+      Icons.bar_chart_outlined, Icons.bar_chart_rounded, 'அறிக்கை', 'Reports'),
+  profile(
+    Icons.person_outline_rounded,
+    Icons.person_rounded,
+    'சுயவிவரம்',
+    'Profile',
+  );
+
+  const _PremiumDestination(
+    this.outlineIcon,
+    this.filledIcon,
+    this.tamilLabel,
+    this.englishLabel,
+  );
+
+  final IconData outlineIcon;
+  final IconData filledIcon;
+  final String tamilLabel;
+  final String englishLabel;
+
+  String label(bool isTamil) => isTamil ? tamilLabel : englishLabel;
+
+  int get viewIndex => switch (this) {
+        home => 0,
+        loans => 1,
+        people => 1,
+        savings => 2,
+        reports => 3,
+        profile => 4,
+      };
+
+  int? get loansPeopleTab => switch (this) {
+        loans => 0,
+        people => 1,
+        _ => null,
+      };
 }
 
 const _success = Color(0xFF16A085);
@@ -127,7 +189,11 @@ class PremiumSplash extends StatelessWidget {
         body: DecoratedBox(
           decoration: BoxDecoration(
             gradient: LinearGradient(
-              colors: [_darkAccent(context), _deepAccent(context), _accent(context)],
+              colors: [
+                _darkAccent(context),
+                _deepAccent(context),
+                _accent(context)
+              ],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
@@ -203,7 +269,7 @@ class PremiumAppShell extends StatefulWidget {
     required this.profilePhone,
     required this.profileImageBase64,
     required this.loadError,
-    required this.selectedPage,
+    required this.initialPage,
     required this.onPageChanged,
     required this.onAddLoan,
     required this.onAddEmiLoan,
@@ -256,7 +322,7 @@ class PremiumAppShell extends StatefulWidget {
   final String profilePhone;
   final String? profileImageBase64;
   final String? loadError;
-  final int selectedPage;
+  final int initialPage;
   final ValueChanged<int> onPageChanged;
   final VoidCallback onAddLoan;
   final VoidCallback onAddEmiLoan;
@@ -304,40 +370,32 @@ class PremiumAppShell extends StatefulWidget {
 
 class _PremiumAppShellState extends State<PremiumAppShell> {
   late final PageController _pageController;
-  late int _currentPage;
-  int? _navigationTarget;
-  int? _navigationTargetNav;
+  int _currentViewIndex = 0;
   int _loansPeopleTab = 0;
   String _loansFilter = 'all';
   int _loansFilterVersion = 0;
 
   String _tr(String ta, String en) => widget.isTamil ? ta : en;
 
-  int _viewIndexForNav(int nav) => nav <= 1 ? nav : (nav == 2 ? 1 : nav - 1);
+  int get _selectedNavIndex {
+    if (_currentViewIndex == 0) return 0;
+    if (_currentViewIndex == 1) return 1 + _loansPeopleTab;
+    return _currentViewIndex + 1;
+  }
 
-  int get _navIndexForView => _currentPage <= 1
-      ? (_currentPage == 1 ? 1 + _loansPeopleTab : 0)
-      : _currentPage + 1;
+  _PremiumDestination get _selectedDestination =>
+      _PremiumDestination.values[_selectedNavIndex];
 
   @override
   void initState() {
     super.initState();
-    _currentPage = _viewIndexForNav(widget.selectedPage);
-    if (widget.selectedPage == 1 || widget.selectedPage == 2) {
-      _loansPeopleTab = widget.selectedPage - 1;
-    }
-    _pageController = PageController(initialPage: _currentPage);
-  }
-
-  @override
-  void didUpdateWidget(covariant PremiumAppShell oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    final requestedNav = widget.selectedPage;
-    if (requestedNav != _navIndexForView && requestedNav != _navigationTargetNav) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _animateToPage(requestedNav, notifyParent: false);
-      });
-    }
+    final initialIndex = widget.initialPage < 0
+        ? 0
+        : math.min(widget.initialPage, _PremiumDestination.values.length - 1);
+    final initialDestination = _PremiumDestination.values[initialIndex];
+    _currentViewIndex = initialDestination.viewIndex;
+    _loansPeopleTab = initialDestination.loansPeopleTab ?? 0;
+    _pageController = PageController(initialPage: _currentViewIndex);
   }
 
   @override
@@ -346,45 +404,27 @@ class _PremiumAppShellState extends State<PremiumAppShell> {
     super.dispose();
   }
 
-  Future<void> _animateToPage(
-    int page, {
-    bool notifyParent = true,
-  }) async {
-    final view = _viewIndexForNav(page);
-    final tabChanged = view == 1 && _loansPeopleTab != page - 1;
-    if (tabChanged) setState(() => _loansPeopleTab = page - 1);
-    if (page == _navigationTargetNav &&
-        view == _currentPage &&
-        !tabChanged) {
-      return;
+  Future<void> _openDestination(_PremiumDestination destination) async {
+    final view = destination.viewIndex;
+    final tab = destination.loansPeopleTab;
+    if (tab != null && tab != _loansPeopleTab) {
+      setState(() => _loansPeopleTab = tab);
     }
-    _navigationTarget = view;
-    _navigationTargetNav = page;
-    if (notifyParent) widget.onPageChanged(page);
-    if (view != _currentPage) {
-      final distance = (view - _currentPage).abs();
-      await _pageController.animateToPage(
-        view,
-        duration: Duration(milliseconds: 280 + math.min(distance, 2) * 45),
-        curve: Curves.easeOutCubic,
-      );
-    }
-    if (mounted && _navigationTargetNav == page) {
-      _navigationTarget = null;
-      _navigationTargetNav = null;
-    }
+    widget.onPageChanged(destination.index);
+    if (view == _currentViewIndex) return;
+    final distance = (view - _currentViewIndex).abs();
+    await _pageController.animateToPage(
+      view,
+      duration: _navAnimationDuration +
+          Duration(milliseconds: math.min(distance, 2) * 45),
+      curve: Curves.easeOutCubic,
+    );
   }
 
-  void _handlePageChanged(int page) {
-    if (_currentPage == page) return;
-    setState(() => _currentPage = page);
-    widget.onPageChanged(
-      page == 1 ? 1 + _loansPeopleTab : (page == 0 ? 0 : page + 1),
-    );
-    if (_navigationTarget == page) {
-      _navigationTarget = null;
-      _navigationTargetNav = null;
-    }
+  void _handlePageChanged(int viewIndex) {
+    if (_currentViewIndex == viewIndex) return;
+    setState(() => _currentViewIndex = viewIndex);
+    widget.onPageChanged(_selectedNavIndex);
   }
 
   void _changeLoansPeopleTab(int tab) {
@@ -398,7 +438,7 @@ class _PremiumAppShellState extends State<PremiumAppShell> {
       _loansFilter = filter;
       _loansFilterVersion++;
     });
-    _animateToPage(1);
+    _openDestination(_PremiumDestination.loans);
   }
 
   Future<void> _chooseLoanType() async {
@@ -424,7 +464,8 @@ class _PremiumAppShellState extends State<PremiumAppShell> {
               ListTile(
                 leading: CircleAvatar(
                   backgroundColor: _softAccent(context),
-                  child: Icon(Icons.receipt_long_outlined, color: _accent(context)),
+                  child: Icon(Icons.receipt_long_outlined,
+                      color: _accent(context)),
                 ),
                 title: Text(_tr('சாதாரண கடன்', 'Regular loan')),
                 subtitle: Text(_tr(
@@ -437,7 +478,8 @@ class _PremiumAppShellState extends State<PremiumAppShell> {
               ListTile(
                 leading: CircleAvatar(
                   backgroundColor: _softAccent(context),
-                  child: Icon(Icons.event_repeat_rounded, color: _accent(context)),
+                  child:
+                      Icon(Icons.event_repeat_rounded, color: _accent(context)),
                 ),
                 title: Text(_tr('EMI கடன்', 'EMI loan')),
                 subtitle: Text(_tr(
@@ -549,10 +591,10 @@ class _PremiumAppShellState extends State<PremiumAppShell> {
         onDetails: onDetails,
         onEmiDetails: onEmiDetails,
         onCollectionDetails: onCollectionDetails,
-        onOpenLoans: () => _animateToPage(1),
-        onOpenPeople: () => _animateToPage(2),
-        onOpenSavings: () => _animateToPage(3),
-        onOpenReports: () => _animateToPage(4),
+        onOpenLoans: () => _openDestination(_PremiumDestination.loans),
+        onOpenPeople: () => _openDestination(_PremiumDestination.people),
+        onOpenSavings: () => _openDestination(_PremiumDestination.savings),
+        onOpenReports: () => _openDestination(_PremiumDestination.reports),
         onOpenLoansFilter: _openLoansWithFilter,
         onBackup: onBackup,
       ),
@@ -629,66 +671,67 @@ class _PremiumAppShellState extends State<PremiumAppShell> {
       ),
     ];
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final useRail = constraints.maxWidth >= 900;
-        return Scaffold(
-          extendBody: true,
-          body: SafeArea(
-            bottom: false,
-            child: Row(
-              children: [
-                if (useRail)
-                  _PremiumRail(
-                    selectedIndex: _navIndexForView,
-                    isTamil: isTamil,
-                    onChanged: _animateToPage,
-                  ),
-                Expanded(
-                  child: Column(
-                    children: [
-                      Expanded(
-                        child: PageView(
-                          controller: _pageController,
-                          onPageChanged: _handlePageChanged,
-                          physics: const BouncingScrollPhysics(
-                            parent: AlwaysScrollableScrollPhysics(),
-                          ),
-                          allowImplicitScrolling: true,
-                          children: pages,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          floatingActionButton: _currentPage == 0 ||
-                  _currentPage == 1 ||
-                  _currentPage == 2
-              ? FloatingActionButton.extended(
-                  onPressed: _currentPage == 2 ? onAddSavings : _chooseLoanType,
-                  tooltip: _currentPage == 2
-                      ? _tr('சேமிப்பைச் சேர்', 'Add savings')
-                      : _tr('புதிய கடன்', 'New loan'),
-                  icon: const Icon(Icons.add_rounded),
-                  label: Text(
-                    _currentPage == 2
-                        ? _tr('சேமிப்பைச் சேர்', 'Add savings')
-                        : _tr('புதிய கடன்', 'New loan'),
-                  ),
-                )
-              : null,
-          bottomNavigationBar: useRail
-              ? null
-              : _PremiumNavigationBar(
-                  selectedIndex: _navIndexForView,
-                  isTamil: isTamil,
-                  onChanged: _animateToPage,
-                ),
-        );
+    return PopScope<void>(
+      canPop: _selectedNavIndex == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop || _selectedNavIndex == 0) return;
+        _openDestination(_PremiumDestination.home);
       },
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final useRail = constraints.maxWidth >= _navRailBreakpoint;
+          final selectedDestination = _selectedDestination;
+          final isSavingsFab =
+              selectedDestination == _PremiumDestination.savings;
+          final showFab = selectedDestination == _PremiumDestination.home ||
+              selectedDestination == _PremiumDestination.loans ||
+              isSavingsFab;
+          final fabLabel = isSavingsFab
+              ? _tr('சேமிப்பைச் சேர்', 'Add savings')
+              : _tr('புதிய கடன்', 'New loan');
+          return Scaffold(
+            extendBody: true,
+            body: SafeArea(
+              bottom: useRail,
+              child: Row(
+                children: [
+                  if (useRail)
+                    _PremiumRail(
+                      selectedDestination: selectedDestination,
+                      isTamil: isTamil,
+                      onChanged: _openDestination,
+                    ),
+                  Expanded(
+                    child: PageView(
+                      controller: _pageController,
+                      onPageChanged: _handlePageChanged,
+                      physics: const BouncingScrollPhysics(
+                        parent: AlwaysScrollableScrollPhysics(),
+                      ),
+                      children: pages,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            floatingActionButton: showFab
+                ? FloatingActionButton.extended(
+                    onPressed: isSavingsFab ? onAddSavings : _chooseLoanType,
+                    tooltip: fabLabel,
+                    icon: const Icon(Icons.add_rounded),
+                    label: Text(fabLabel),
+                  )
+                : null,
+            bottomNavigationBar: useRail
+                ? null
+                : _PremiumNavigationBar(
+                    selectedDestination: selectedDestination,
+                    isTamil: isTamil,
+                    onChanged: _openDestination,
+                  ),
+          );
+        },
+      ),
     );
   }
 }
@@ -1183,30 +1226,10 @@ class _LoansPeoplePage extends StatefulWidget {
 
 class _LoansPeoplePageState extends State<_LoansPeoplePage>
     with AutomaticKeepAliveClientMixin<_LoansPeoplePage> {
-  late int _tab;
-
   String _tr(String ta, String en) => widget.isTamil ? ta : en;
 
   @override
   bool get wantKeepAlive => true;
-
-  @override
-  void initState() {
-    super.initState();
-    _tab = widget.tab;
-  }
-
-  @override
-  void didUpdateWidget(covariant _LoansPeoplePage oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.tab != _tab) setState(() => _tab = widget.tab);
-  }
-
-  void _selectTab(int tab) {
-    if (_tab == tab) return;
-    setState(() => _tab = tab);
-    widget.onTabChanged(tab);
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -1222,17 +1245,17 @@ class _LoansPeoplePageState extends State<_LoansPeoplePage>
       ...widget.activeEmiLoans.map((loan) => loan.person),
       ...widget.activeCollectionLoans.map((loan) => loan.person),
     }.length;
-    final showPeople = _tab == 1;
+    final showPeople = widget.tab == 1;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _TopHeader(
-          title: showPeople
-              ? _tr('நபர்கள்', 'People')
-              : _tr('கடன்கள்', 'Loans'),
+          title:
+              showPeople ? _tr('நபர்கள்', 'People') : _tr('கடன்கள்', 'Loans'),
           subtitle: showPeople
-              ? _tr('$peopleCount தொடர்புகள்', '$peopleCount financial contacts')
+              ? _tr(
+                  '$peopleCount தொடர்புகள்', '$peopleCount financial contacts')
               : _tr(
                   '$activeCount செயலில் • $closedCount மூடப்பட்டது',
                   '$activeCount active • $closedCount closed',
@@ -1247,14 +1270,14 @@ class _LoansPeoplePageState extends State<_LoansPeoplePage>
         ),
         const SizedBox(height: 16),
         _LoansPeopleTabs(
-          selected: _tab,
+          selected: widget.tab,
           isTamil: widget.isTamil,
-          onChanged: _selectTab,
+          onChanged: widget.onTabChanged,
         ),
         const SizedBox(height: 16),
         Expanded(
           child: IndexedStack(
-            index: _tab,
+            index: widget.tab,
             children: [
               _LoansPage(
                 loans: widget.loans,
@@ -2269,7 +2292,8 @@ class _AdvancedAnalyticsCard extends StatelessWidget {
                   backgroundColor: _softAccent(context),
                   child: Text('${index + 1}',
                       style: TextStyle(
-                          color: _accent(context), fontWeight: FontWeight.w800)),
+                          color: _accent(context),
+                          fontWeight: FontWeight.w800)),
                 ),
                 title: Text(report.topPeople[index].person),
                 trailing: Text(
@@ -2986,115 +3010,146 @@ class _ProfilePageState extends State<_ProfilePage>
 
 class _PremiumNavigationBar extends StatelessWidget {
   const _PremiumNavigationBar({
-    required this.selectedIndex,
+    required this.selectedDestination,
     required this.isTamil,
     required this.onChanged,
   });
 
-  final int selectedIndex;
+  final _PremiumDestination selectedDestination;
   final bool isTamil;
-  final ValueChanged<int> onChanged;
+  final ValueChanged<_PremiumDestination> onChanged;
 
   @override
   Widget build(BuildContext context) {
-    final items = [
-      (Icons.home_outlined, Icons.home_rounded, isTamil ? 'முகப்பு' : 'Home'),
-      (
-        Icons.account_balance_wallet_outlined,
-        Icons.account_balance_wallet_rounded,
-        isTamil ? 'கடன்கள்' : 'Loans'
-      ),
-      (
-        Icons.people_outline_rounded,
-        Icons.people_rounded,
-        isTamil ? 'நபர்கள்' : 'People'
-      ),
-      (
-        Icons.savings_outlined,
-        Icons.savings_rounded,
-        isTamil ? 'சேமிப்பு' : 'Savings'
-      ),
-      (
-        Icons.bar_chart_outlined,
-        Icons.bar_chart_rounded,
-        isTamil ? 'அறிக்கை' : 'Reports'
-      ),
-      (
-        Icons.person_outline_rounded,
-        Icons.person_rounded,
-        isTamil ? 'சுயவிவரம்' : 'Profile'
-      ),
-    ];
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final surface = Theme.of(context).colorScheme.surface;
-    return SafeArea(
-      top: false,
-      minimum: const EdgeInsets.fromLTRB(14, 0, 14, 10),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(30),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-          child: Container(
-            height: 76,
-            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
-            decoration: BoxDecoration(
-              color: surface.withValues(alpha: dark ? 0.55 : 0.60),
-              borderRadius: BorderRadius.circular(30),
-              border: Border.all(
-                color: Colors.white.withValues(alpha: dark ? 0.10 : 0.55),
-                width: 1,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: _accent(context).withValues(alpha: dark ? 0.26 : 0.18),
-                  blurRadius: 30,
-                  offset: const Offset(0, 12),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxWidth < _compactNavBreakpoint;
+        final horizontalInset = compact ? 8.0 : 14.0;
+        final bottomInset = compact ? 6.0 : 10.0;
+        final barHeight = compact ? _compactNavBarHeight : _navBarHeight;
+        final dark = Theme.of(context).brightness == Brightness.dark;
+        final surface = Theme.of(context).colorScheme.surface;
+        return SafeArea(
+          top: false,
+          minimum: EdgeInsets.fromLTRB(
+            horizontalInset,
+            0,
+            horizontalInset,
+            bottomInset,
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(_navBarRadius),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+              child: Container(
+                height: barHeight,
+                padding: EdgeInsets.symmetric(
+                  horizontal: compact ? 4 : 7,
+                  vertical: 2,
                 ),
-              ],
-            ),
-            child: Row(
-              children: [
-                for (var index = 0; index < items.length; index++)
-                  Expanded(
-                    child: _PremiumNavItem(
-                      icon: items[index].$1,
-                      selectedIcon: items[index].$2,
-                      label: items[index].$3,
-                      selected: selectedIndex == index,
-                      prominent: index == 2,
-                      onTap: () => onChanged(index),
-                    ),
+                decoration: BoxDecoration(
+                  color: surface.withValues(alpha: dark ? 0.66 : 0.74),
+                  borderRadius: BorderRadius.circular(_navBarRadius),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: dark ? 0.10 : 0.55),
+                    width: 1,
                   ),
-              ],
+                  boxShadow: [
+                    BoxShadow(
+                      color: _accent(context)
+                          .withValues(alpha: dark ? 0.26 : 0.18),
+                      blurRadius: 30,
+                      offset: const Offset(0, 12),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  children: [
+                    for (final destination in _PremiumDestination.values)
+                      Expanded(
+                        child: _PremiumNavItem(
+                          destination: destination,
+                          label: destination.label(isTamil),
+                          selected: destination == selectedDestination,
+                          compact: compact,
+                          onTap: () => onChanged(destination),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
 
 class _PremiumNavItem extends StatelessWidget {
   const _PremiumNavItem({
-    required this.icon,
-    required this.selectedIcon,
+    required this.destination,
     required this.label,
     required this.selected,
+    required this.compact,
     required this.onTap,
-    this.prominent = false,
   });
 
-  final IconData icon;
-  final IconData selectedIcon;
+  final _PremiumDestination destination;
   final String label;
   final bool selected;
+  final bool compact;
   final VoidCallback onTap;
-  final bool prominent;
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
     final accent = dark ? _lightAccent(context) : _accent(context);
+    final inactive = theme.colorScheme.onSurfaceVariant;
+    final isPeople = destination == _PremiumDestination.people;
+    final bubbleSize =
+        compact ? (isPeople ? 34.0 : 28.0) : (isPeople ? 40.0 : 30.0);
+    final iconSize = compact ? 19.0 : 22.0;
+    final labelStyle =
+        (theme.textTheme.labelSmall ?? const TextStyle(fontSize: 11)).copyWith(
+      color: selected ? accent : inactive,
+      fontSize: compact ? 9 : 10.5,
+      fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+    );
+    final textScaler = MediaQuery.textScalerOf(context).clamp(
+      minScaleFactor: 0.9,
+      maxScaleFactor: 1.2,
+    );
+    final iconColor = selected ? (isPeople ? Colors.white : accent) : inactive;
+    BoxDecoration? bubbleDecoration;
+    if (selected && isPeople) {
+      bubbleDecoration = BoxDecoration(
+        gradient:
+            LinearGradient(colors: [_accent(context), _deepAccent(context)]),
+        shape: BoxShape.circle,
+        boxShadow: [
+          BoxShadow(
+            color: _accent(context).withValues(alpha: .33),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      );
+    } else if (selected) {
+      bubbleDecoration = BoxDecoration(
+        color: accent.withValues(alpha: dark ? .22 : .14),
+        shape: BoxShape.circle,
+        boxShadow: [
+          BoxShadow(
+            color: accent.withValues(alpha: .40),
+            blurRadius: 16,
+            spreadRadius: 1,
+          ),
+        ],
+      );
+    }
+
     return Semantics(
       button: true,
       selected: selected,
@@ -3102,93 +3157,53 @@ class _PremiumNavItem extends StatelessWidget {
       excludeSemantics: true,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 260),
-          curve: Curves.easeOutCubic,
-          decoration: BoxDecoration(
-            color: selected && !prominent
-                ? (dark ? _accent(context).withValues(alpha: .22) : _softAccent(context))
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(18),
-          ),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                AnimatedSlide(
-                  duration: const Duration(milliseconds: 360),
-                  curve: Curves.easeOutBack,
-                  offset: selected ? const Offset(0, -0.18) : Offset.zero,
-                  child: AnimatedScale(
-                    duration: const Duration(milliseconds: 360),
-                    curve: Curves.easeOutBack,
-                    scale: selected ? 1.18 : 1,
-                    child: Container(
-                      width: prominent ? 42 : 30,
-                      height: prominent ? 42 : 30,
-                      decoration: prominent
-                          ? BoxDecoration(
-                              gradient: LinearGradient(
-                                colors: [_accent(context), _deepAccent(context)],
-                              ),
-                              shape: BoxShape.circle,
-                              boxShadow: [
-                                BoxShadow(
-                                  color: _accent(context).withValues(alpha: .33),
-                                  blurRadius: 14,
-                                  offset: const Offset(0, 6),
-                                ),
-                              ],
-                            )
-                          : selected
-                              ? BoxDecoration(
-                                  color: accent.withValues(alpha: .14),
-                                  shape: BoxShape.circle,
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: accent.withValues(alpha: .40),
-                                      blurRadius: 16,
-                                      spreadRadius: 1,
-                                    ),
-                                  ],
-                                )
-                              : null,
-                      child: Icon(
-                        selected ? selectedIcon : icon,
-                        color: prominent
-                            ? Colors.white
-                            : selected
-                                ? accent
-                                : Theme.of(context).colorScheme.onSurfaceVariant,
-                        size: prominent ? 21 : 22,
-                      ),
-                    ),
+        borderRadius: BorderRadius.circular(16),
+        child: Padding(
+          padding:
+              EdgeInsets.symmetric(horizontal: compact ? 1 : 3, vertical: 2),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              AnimatedSlide(
+                duration: const Duration(milliseconds: 320),
+                curve: Curves.easeOutBack,
+                offset: selected ? const Offset(0, -0.08) : Offset.zero,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 320),
+                  curve: Curves.easeOutCubic,
+                  width: bubbleSize,
+                  height: bubbleSize,
+                  decoration: bubbleDecoration,
+                  alignment: Alignment.center,
+                  child: Icon(
+                    selected ? destination.filledIcon : destination.outlineIcon,
+                    color: iconColor,
+                    size: isPeople ? iconSize + 1 : iconSize,
                   ),
                 ),
-                SizedBox(height: prominent ? 1 : 2),
-                FittedBox(
+              ),
+              SizedBox(height: compact ? 2 : 3),
+              SizedBox(
+                height: compact ? 12 : 14,
+                child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
                     label,
                     maxLines: 1,
-                    style: TextStyle(
-                      color: selected
-                          ? accent
-                          : Theme.of(context).colorScheme.onSurfaceVariant,
-                      fontSize: 10.5,
-                      fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                    ),
+                    textScaler: textScaler,
+                    style: labelStyle,
                   ),
                 ),
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 320),
-                  curve: Curves.easeOutBack,
-                  margin: const EdgeInsets.only(top: 2),
-                  width: selected ? 5 : 0,
-                  height: selected ? 5 : 0,
+              ),
+              const SizedBox(height: 4),
+              AnimatedScale(
+                duration: const Duration(milliseconds: 320),
+                curve: Curves.easeOutBack,
+                scale: selected ? 1 : 0,
+                child: Container(
+                  width: 4,
+                  height: 4,
                   decoration: BoxDecoration(
                     color: accent,
                     shape: BoxShape.circle,
@@ -3201,8 +3216,8 @@ class _PremiumNavItem extends StatelessWidget {
                     ],
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -3212,56 +3227,86 @@ class _PremiumNavItem extends StatelessWidget {
 
 class _PremiumRail extends StatelessWidget {
   const _PremiumRail({
-    required this.selectedIndex,
+    required this.selectedDestination,
     required this.isTamil,
     required this.onChanged,
   });
 
-  final int selectedIndex;
+  final _PremiumDestination selectedDestination;
   final bool isTamil;
-  final ValueChanged<int> onChanged;
+  final ValueChanged<_PremiumDestination> onChanged;
 
   @override
-  Widget build(BuildContext context) => Container(
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surface,
-          border: Border(
-            right: BorderSide(color: Theme.of(context).dividerColor),
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final accent = dark ? _lightAccent(context) : _accent(context);
+    final inactive = theme.colorScheme.onSurfaceVariant;
+    final surface = theme.colorScheme.surface;
+    final destinations = _PremiumDestination.values;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compactHeight = constraints.maxHeight < 640;
+        final shortHeight = constraints.maxHeight < 520;
+        return Container(
+          decoration: BoxDecoration(
+            color: surface,
+            border: Border(right: BorderSide(color: theme.dividerColor)),
           ),
-        ),
-        child: NavigationRail(
-          selectedIndex: selectedIndex,
-          onDestinationSelected: onChanged,
-          labelType: NavigationRailLabelType.all,
-          leading: Padding(
-            padding: const EdgeInsets.only(bottom: 24),
-            child: Container(
-              width: 46,
-              height: 46,
-              decoration: BoxDecoration(
-                color: _accent(context),
-                borderRadius: BorderRadius.circular(15),
-              ),
-              child: const Icon(
-                Icons.account_balance_wallet_rounded,
-                color: Colors.white,
-              ),
+          child: NavigationRail(
+            selectedIndex: destinations.indexOf(selectedDestination),
+            onDestinationSelected: (index) => onChanged(destinations[index]),
+            labelType: shortHeight
+                ? NavigationRailLabelType.none
+                : compactHeight
+                    ? NavigationRailLabelType.selected
+                    : NavigationRailLabelType.all,
+            groupAlignment: shortHeight ? 0 : (compactHeight ? -0.82 : -0.9),
+            minWidth: shortHeight ? 64 : (compactHeight ? 72 : 88),
+            backgroundColor: surface,
+            indicatorColor: _softAccent(context),
+            selectedIconTheme: IconThemeData(color: accent, size: 23),
+            unselectedIconTheme: IconThemeData(color: inactive, size: 23),
+            selectedLabelTextStyle: TextStyle(
+              color: accent,
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
             ),
+            unselectedLabelTextStyle: TextStyle(
+              color: inactive,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
+            leading: shortHeight
+                ? null
+                : Padding(
+                    padding: const EdgeInsets.only(bottom: 24),
+                    child: Container(
+                      width: 46,
+                      height: 46,
+                      decoration: BoxDecoration(
+                        color: _accent(context),
+                        borderRadius: BorderRadius.circular(15),
+                      ),
+                      child: Icon(
+                        Icons.account_balance_wallet_rounded,
+                        color: appAccentOnColor(_accent(context)),
+                      ),
+                    ),
+                  ),
+            destinations: [
+              for (final destination in destinations)
+                NavigationRailDestination(
+                  icon: Icon(destination.outlineIcon),
+                  selectedIcon: Icon(destination.filledIcon),
+                  label: Text(destination.label(isTamil)),
+                ),
+            ],
           ),
-          destinations: [
-            _rail(Icons.home_rounded, isTamil ? 'முகப்பு' : 'Home'),
-            _rail(Icons.account_balance_wallet_rounded,
-                isTamil ? 'கடன்கள்' : 'Loans'),
-            _rail(Icons.people_rounded, isTamil ? 'நபர்கள்' : 'People'),
-            _rail(Icons.savings_rounded, isTamil ? 'சேமிப்பு' : 'Savings'),
-            _rail(Icons.bar_chart_rounded, isTamil ? 'அறிக்கை' : 'Reports'),
-            _rail(Icons.person_rounded, isTamil ? 'சுயவிவரம்' : 'Profile'),
-          ],
-        ),
-      );
-
-  NavigationRailDestination _rail(IconData icon, String label) =>
-      NavigationRailDestination(icon: Icon(icon), label: Text(label));
+        );
+      },
+    );
+  }
 }
 
 class _PageScroll extends StatelessWidget {
@@ -3490,7 +3535,11 @@ class _BalanceHero extends StatelessWidget {
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [_accent(context), _deepAccent(context), _darkAccent(context)],
+          colors: [
+            _accent(context),
+            _deepAccent(context),
+            _darkAccent(context)
+          ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -4325,7 +4374,8 @@ class _PremiumLoanCard extends StatelessWidget {
     final overdue = loan.overdueInterest(today: now);
     final isGiven = loan.direction == 'given';
     final interestFree = loan.rate <= 0;
-    final accent = interestFree ? _success : (isGiven ? _accent(context) : _warning);
+    final accent =
+        interestFree ? _success : (isGiven ? _accent(context) : _warning);
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: _SurfaceCard(
@@ -5336,8 +5386,8 @@ class _ProfileHero extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
-          gradient:
-              LinearGradient(colors: [_darkAccent(context), _deepAccent(context)]),
+          gradient: LinearGradient(
+              colors: [_darkAccent(context), _deepAccent(context)]),
           borderRadius: BorderRadius.circular(24),
         ),
         child: Row(
@@ -5711,7 +5761,8 @@ class _TransactionTile extends StatelessWidget {
         width: 42,
         height: 42,
         decoration: BoxDecoration(
-          color: (isInterest ? _accent(context) : _success).withValues(alpha: .1),
+          color:
+              (isInterest ? _accent(context) : _success).withValues(alpha: .1),
           borderRadius: BorderRadius.circular(14),
         ),
         child: Icon(

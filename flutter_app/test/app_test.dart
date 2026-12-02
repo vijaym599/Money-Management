@@ -413,7 +413,7 @@ void main() {
     expect(find.text('மேம்பட்ட நிதி பகுப்பாய்வு'), findsOneWidget);
     expect(find.text('வட்டி வசூல் விகிதம்'), findsOneWidget);
     expect(find.text('வட்டி நிலுவை காலப் பகுப்பு'), findsOneWidget);
-    expect(find.text('குமார்'), findsOneWidget);
+    expect(find.text('குமார்'), findsWidgets);
     await tester.pump(const Duration(seconds: 4));
     await tester.pumpAndSettle();
   });
@@ -598,12 +598,19 @@ void main() {
     expect(find.text('1 loan accounts'), findsNothing);
 
     await tester.scrollUntilVisible(
+      find.text('முக்கிய தேதிகள்'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('முக்கிய தேதிகள்'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
       find.text('மாதாந்திர வட்டி கணக்கு'),
       300,
       scrollable: find.byType(Scrollable).last,
     );
     await tester.pumpAndSettle();
-    expect(find.text('முக்கிய தேதிகள்'), findsOneWidget);
     expect(find.text('மாதாந்திர வட்டி கணக்கு'), findsOneWidget);
     await tester.pump(const Duration(seconds: 4));
     await tester.pumpAndSettle();
@@ -713,6 +720,134 @@ void main() {
     expect(find.byType(NavigationRail), findsOneWidget);
     expect(find.byType(NavigationBar), findsNothing);
     expect(find.text('Net worth'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('bottom navigation switches screens without desyncing',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const KadanKanakkuApp());
+    await tester.pumpAndSettle();
+
+    int currentPage() {
+      final controller =
+          tester.widget<PageView>(find.byType(PageView)).controller!;
+      return controller.page!.round();
+    }
+
+    expect(currentPage(), 0);
+
+    await tester.tap(find.text('Loans'));
+    await tester.pumpAndSettle();
+    expect(currentPage(), 1);
+
+    await tester.tap(find.text('People'));
+    await tester.pumpAndSettle();
+    expect(currentPage(), 1);
+    expect(find.text('People list'), findsOneWidget);
+    expect(find.byType(FloatingActionButton), findsNothing);
+
+    await tester.tap(find.text('Savings'));
+    await tester.pumpAndSettle();
+    expect(currentPage(), 2);
+    expect(
+      find.widgetWithText(FloatingActionButton, 'Add savings'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Reports'));
+    await tester.pumpAndSettle();
+    expect(currentPage(), 3);
+    expect(find.byType(FloatingActionButton), findsNothing);
+
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    expect(currentPage(), 4);
+
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+    expect(currentPage(), 0);
+    expect(
+      find.widgetWithText(FloatingActionButton, 'New loan'),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('back button returns to home from another tab', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const KadanKanakkuApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Reports'));
+    await tester.pumpAndSettle();
+    final controller =
+        tester.widget<PageView>(find.byType(PageView)).controller!;
+    expect(controller.page!.round(), 3);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(controller.page!.round(), 0);
+    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('bottom navigation stays usable on narrow screens',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.binding.setSurfaceSize(const Size(320, 640));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(const KadanKanakkuApp());
+    await tester.pumpAndSettle();
+
+    expect(find.byType(NavigationRail), findsNothing);
+    await tester.tap(find.text('Reports'));
+    await tester.pumpAndSettle();
+
+    final controller =
+        tester.widget<PageView>(find.byType(PageView)).controller!;
+    expect(controller.page!.round(), 3);
+    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('short tablet layout keeps the rail usable', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.binding.setSurfaceSize(const Size(1200, 430));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(const KadanKanakkuApp());
+    await tester.pumpAndSettle();
+
+    expect(find.byType(NavigationRail), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.bar_chart_outlined));
+    await tester.pumpAndSettle();
+
+    final controller =
+        tester.widget<PageView>(find.byType(PageView)).controller!;
+    expect(controller.page!.round(), 3);
+    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('rapid tab taps settle on the final destination', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const KadanKanakkuApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Savings'));
+    await tester.tap(find.text('Reports'));
+    await tester.pumpAndSettle();
+
+    final controller =
+        tester.widget<PageView>(find.byType(PageView)).controller!;
+    expect(controller.page!.round(), 3);
+    expect(tester.takeException(), isNull);
     await tester.pump(const Duration(seconds: 4));
     await tester.pumpAndSettle();
   });

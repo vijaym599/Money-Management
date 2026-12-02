@@ -312,9 +312,8 @@ class _KadanKanakkuAppState extends State<KadanKanakkuApp>
         _savings = savings;
         _language = preferences.getString(_languageKey) == 'ta' ? 'ta' : 'en';
         final storedAccent = preferences.getString(_accentPrefsKey);
-        _accentKey = isAppAccentKey(storedAccent)
-            ? storedAccent!
-            : defaultAccentKey;
+        _accentKey =
+            isAppAccentKey(storedAccent) ? storedAccent! : defaultAccentKey;
         _darkMode = preferences.getBool(_themeKey) ?? false;
         _profileName = preferences.getString(_nameKey) ?? '';
         _profilePhone = preferences.getString(_phoneKey) ?? '';
@@ -1965,26 +1964,6 @@ class _KadanKanakkuAppState extends State<KadanKanakkuApp>
             textStyle: const TextStyle(fontWeight: FontWeight.w700),
           ),
         ),
-        navigationBarTheme: NavigationBarThemeData(
-          height: 72,
-          elevation: 8,
-          backgroundColor: _darkMode ? const Color(0xff101a2b) : Colors.white,
-          indicatorColor: const Color(0xffe4edff),
-          labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(
-                color: states.contains(WidgetState.selected)
-                    ? const Color(0xff1769ff)
-                    : colors.onSurfaceVariant,
-                fontSize: 11,
-                fontWeight: states.contains(WidgetState.selected)
-                    ? FontWeight.w700
-                    : FontWeight.w500,
-              )),
-          iconTheme: WidgetStateProperty.resolveWith((states) => IconThemeData(
-                color: states.contains(WidgetState.selected)
-                    ? const Color(0xff1769ff)
-                    : colors.onSurfaceVariant,
-              )),
-        ),
         dialogTheme: DialogThemeData(
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(24),
@@ -2030,9 +2009,8 @@ class _KadanKanakkuAppState extends State<KadanKanakkuApp>
                       profilePhone: _profilePhone,
                       profileImageBase64: _profileImageBase64,
                       loadError: _loadError,
-                      selectedPage: _selectedPage,
-                      onPageChanged: (page) =>
-                          setState(() => _selectedPage = page),
+                      initialPage: _selectedPage,
+                      onPageChanged: (page) => _selectedPage = page,
                       onAddLoan: _addLoan,
                       onAddEmiLoan: _addEmiLoan,
                       onAddCollectionLoan: _addCollectionLoan,
