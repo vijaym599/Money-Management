@@ -370,8 +370,8 @@ class _CollectionSummaryHero extends StatelessWidget {
     final progress =
         total <= .009 ? 1.0 : (collected / total).clamp(0.0, 1.0).toDouble();
     final accent = loan.direction == 'given'
-        ? const Color(0xFF1769FF)
-        : const Color(0xFFF59E0B);
+        ? const Color(0xFF587529)
+        : const Color(0xFFF4BE38);
     String money(double value) => privateMoney(context, value);
     return Container(
       padding: const EdgeInsets.all(22),

@@ -57,9 +57,9 @@ void main() {
     expect(find.text('₹ ••••••'), findsWidgets);
     expect(find.text('₹5,000'), findsNothing);
 
-    await tester.tap(find.text('Loans'));
+    await tester.tap(find.text('People'));
     await tester.pumpAndSettle();
-    expect(find.text('₹ ••••••'), findsWidgets);
+    expect(find.textContaining('₹ ••••••'), findsWidgets);
     expect(find.text('₹5,000'), findsNothing);
     await tester.pump(const Duration(seconds: 4));
     await tester.pumpAndSettle();
@@ -203,10 +203,6 @@ void main() {
     await tester.pumpWidget(const KadanKanakkuApp());
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('கடன்கள்'));
-    await tester.pumpAndSettle();
-    expect(find.text('0 செயலில் • 0 மூடப்பட்டது'), findsOneWidget);
-
     await tester.tap(find.text('நபர்கள்'));
     await tester.pumpAndSettle();
     expect(find.text('நபர்கள் இல்லை'), findsOneWidget);
@@ -279,24 +275,12 @@ void main() {
     expect(loan.principal, 5000);
     expect(loan.phone, isEmpty);
 
-    await tester.tap(find.text('கடன்கள்'));
+    await tester.tap(find.text('நபர்கள்'));
     await tester.pumpAndSettle();
 
-    final filterScroller = find.byWidgetPredicate(
-      (widget) =>
-          widget is SingleChildScrollView &&
-          widget.scrollDirection == Axis.horizontal,
-    );
-    await tester.drag(filterScroller.first, const Offset(-500, 0));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('வட்டி இல்லாமல்'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('வட்டி இல்லா கடன்கள்'), findsOneWidget);
+    expect(find.text('வட்டி இல்லாத கடன்கள்'), findsOneWidget);
     expect(find.text('முருகன்'), findsOneWidget);
-    expect(find.text('முதல்தொகை நிலுவை'), findsOneWidget);
-    expect(find.text('கடன் தேதி'), findsOneWidget);
-    expect(find.text('₹5,000'), findsWidgets);
+    expect(find.textContaining('₹5,000'), findsWidgets);
   });
 
   testWidgets('settled loan closes before it can be permanently deleted',
@@ -325,11 +309,13 @@ void main() {
 
     await tester.pumpWidget(const KadanKanakkuApp());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Loans'));
+    await tester.tap(find.text('People'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kumar'));
     await tester.pumpAndSettle();
 
     expect(find.text('Close loan'), findsOneWidget);
-    expect(find.text('Delete'), findsNothing);
+    expect(find.byIcon(Icons.delete_outline_rounded), findsNothing);
     await tester.tap(find.text('Close loan'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Close loan').last);
@@ -339,19 +325,8 @@ void main() {
     expect(Loan.fromJson(Map<String, Object?>.from(stored.single)).isClosed,
         isTrue);
 
-    final filterScroller = find.byWidgetPredicate(
-      (widget) =>
-          widget is SingleChildScrollView &&
-          widget.scrollDirection == Axis.horizontal,
-    );
-    await tester.drag(filterScroller.first, const Offset(-600, 0));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Closed'));
-    await tester.pumpAndSettle();
-    expect(find.text('Kumar'), findsOneWidget);
-    await tester.tap(find.byType(PopupMenuButton<String>));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Delete'));
+    expect(find.text('Closed loan'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.delete_outline_rounded));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
     await tester.pumpAndSettle();
@@ -645,19 +620,11 @@ void main() {
     expect(loan.tenureMonths, 12);
     expect(loan.monthlyEmi, greaterThan(0));
 
-    await tester.tap(find.text('Loans'));
+    await tester.tap(find.text('People'));
     await tester.pumpAndSettle();
-    final filterScroller = find.byWidgetPredicate(
-      (widget) =>
-          widget is SingleChildScrollView &&
-          widget.scrollDirection == Axis.horizontal,
-    );
-    await tester.drag(filterScroller.first, const Offset(-500, 0));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('EMI').last);
-    await tester.pumpAndSettle();
+    expect(find.text('EMI loans'), findsOneWidget);
     expect(find.text('Arun'), findsOneWidget);
-    expect(find.text('Monthly EMI'), findsOneWidget);
+    expect(find.text('1 EMI loan'), findsOneWidget);
 
     await tester.pump(const Duration(seconds: 4));
     await tester.pumpAndSettle();
@@ -738,15 +705,14 @@ void main() {
 
     expect(currentPage(), 0);
 
-    await tester.tap(find.text('Loans'));
-    await tester.pumpAndSettle();
-    expect(currentPage(), 1);
-
     await tester.tap(find.text('People'));
     await tester.pumpAndSettle();
     expect(currentPage(), 1);
-    expect(find.text('People list'), findsOneWidget);
-    expect(find.byType(FloatingActionButton), findsNothing);
+    expect(find.text('0 financial contacts'), findsOneWidget);
+    expect(
+      find.widgetWithText(FloatingActionButton, 'New loan'),
+      findsOneWidget,
+    );
 
     await tester.tap(find.text('Savings'));
     await tester.pumpAndSettle();

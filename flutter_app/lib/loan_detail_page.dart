@@ -13,6 +13,8 @@ Future<void> showLoanDetailsPage(
   required VoidCallback onPayment,
   required VoidCallback onSharePdf,
   required Future<bool> Function(LoanPayment payment) onDeletePayment,
+  required VoidCallback onClose,
+  required Future<bool> Function(Loan loan) onDelete,
 }) {
   return Navigator.of(context).push<void>(
     MaterialPageRoute(
@@ -23,6 +25,8 @@ Future<void> showLoanDetailsPage(
         onPayment: onPayment,
         onSharePdf: onSharePdf,
         onDeletePayment: onDeletePayment,
+        onClose: onClose,
+        onDelete: onDelete,
       ),
     ),
   );
@@ -36,6 +40,8 @@ class _LoanDetailsPage extends StatelessWidget {
     required this.onPayment,
     required this.onSharePdf,
     required this.onDeletePayment,
+    required this.onClose,
+    required this.onDelete,
   });
 
   final Loan loan;
@@ -44,6 +50,8 @@ class _LoanDetailsPage extends StatelessWidget {
   final VoidCallback onPayment;
   final VoidCallback onSharePdf;
   final Future<bool> Function(LoanPayment payment) onDeletePayment;
+  final VoidCallback onClose;
+  final Future<bool> Function(Loan loan) onDelete;
 
   String _tr(String tamil, String english) => isTamil ? tamil : english;
 
@@ -77,6 +85,15 @@ class _LoanDetailsPage extends StatelessWidget {
             onPressed: onSharePdf,
             icon: const Icon(Icons.picture_as_pdf_outlined),
           ),
+          if (loan.isClosed)
+            IconButton(
+              tooltip: _tr('நீக்கு', 'Delete'),
+              onPressed: () async {
+                final deleted = await onDelete(loan);
+                if (deleted && context.mounted) Navigator.pop(context);
+              },
+              icon: const Icon(Icons.delete_outline_rounded),
+            ),
         ],
       ),
       body: SafeArea(
@@ -107,13 +124,32 @@ class _LoanDetailsPage extends StatelessWidget {
                     ],
                   )
                 else
-                  SizedBox(
-                    height: 48,
-                    child: FilledButton.icon(
-                      onPressed: onPayment,
-                      icon: const Icon(Icons.add_card_rounded),
-                      label: Text(_tr('செலுத்தல் பதிவு', 'Record payment')),
-                    ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: SizedBox(
+                          height: 48,
+                          child: FilledButton.icon(
+                            onPressed: onPayment,
+                            icon: const Icon(Icons.add_card_rounded),
+                            label: Text(
+                              _tr('செலுத்தல் பதிவு', 'Record payment'),
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (loan.canClose()) ...[
+                        const SizedBox(width: 8),
+                        SizedBox(
+                          height: 48,
+                          child: OutlinedButton.icon(
+                            onPressed: onClose,
+                            icon: const Icon(Icons.task_alt_rounded),
+                            label: Text(_tr('கடனை மூடு', 'Close loan')),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 const SizedBox(height: 14),
                 _SectionCard(
@@ -318,17 +354,22 @@ class _SummaryHero extends StatelessWidget {
         gradient: LinearGradient(
           colors: [
             Theme.of(context).colorScheme.primary,
-            const Color(0xFF4A0799),
+            Color.lerp(
+                  Theme.of(context).colorScheme.primary,
+                  Colors.black,
+                  .35,
+                ) ??
+                Theme.of(context).colorScheme.primary,
           ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(22),
-        boxShadow: const [
+        boxShadow: [
           BoxShadow(
-            color: Color(0x337B2CF3),
+            color: Theme.of(context).colorScheme.primary.withValues(alpha: .2),
             blurRadius: 22,
-            offset: Offset(0, 10),
+            offset: const Offset(0, 10),
           ),
         ],
       ),

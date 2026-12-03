@@ -14,6 +14,7 @@ Future<void> showEmiLoanDetailsPage(
   required VoidCallback onSharePdf,
   required Future<bool> Function(EmiPayment payment) onDeletePayment,
   required VoidCallback onClose,
+  required Future<bool> Function(EmiLoan loan) onDelete,
 }) {
   return Navigator.of(context).push<void>(
     MaterialPageRoute(
@@ -25,6 +26,7 @@ Future<void> showEmiLoanDetailsPage(
         onSharePdf: onSharePdf,
         onDeletePayment: onDeletePayment,
         onClose: onClose,
+        onDelete: onDelete,
       ),
     ),
   );
@@ -39,6 +41,7 @@ class _EmiLoanDetailsPage extends StatelessWidget {
     required this.onSharePdf,
     required this.onDeletePayment,
     required this.onClose,
+    required this.onDelete,
   });
 
   final EmiLoan loan;
@@ -48,6 +51,7 @@ class _EmiLoanDetailsPage extends StatelessWidget {
   final VoidCallback onSharePdf;
   final Future<bool> Function(EmiPayment payment) onDeletePayment;
   final VoidCallback onClose;
+  final Future<bool> Function(EmiLoan loan) onDelete;
 
   String _tr(String ta, String en) => isTamil ? ta : en;
 
@@ -79,6 +83,15 @@ class _EmiLoanDetailsPage extends StatelessWidget {
             onPressed: onSharePdf,
             icon: const Icon(Icons.picture_as_pdf_outlined),
           ),
+          if (loan.isClosed)
+            IconButton(
+              tooltip: _tr('நீக்கு', 'Delete'),
+              onPressed: () async {
+                final deleted = await onDelete(loan);
+                if (deleted && context.mounted) Navigator.pop(context);
+              },
+              icon: const Icon(Icons.delete_outline_rounded),
+            ),
         ],
       ),
       body: SafeArea(
@@ -293,14 +306,14 @@ class _EmiSummaryHero extends StatelessWidget {
         gradient: LinearGradient(
           colors: overdue
               ? [const Color(0xFFB3261E), const Color(0xFF7F1D1D)]
-              : [const Color(0xFF7B2CF3), const Color(0xFF4A0799)],
+              : [const Color(0xFF587529), const Color(0xFF3A4F1C)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(22),
         boxShadow: const [
           BoxShadow(
-            color: Color(0x337B2CF3),
+            color: Color(0x33587529),
             blurRadius: 22,
             offset: Offset(0, 10),
           ),

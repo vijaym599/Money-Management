@@ -92,10 +92,20 @@ class _UnifiedNextDueCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 10),
-              Text(
-                _money(context, item.amount),
-                style:
-                    const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 120),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    _money(context, item.amount),
+                    maxLines: 1,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
               ),
             ],
           ),
@@ -165,9 +175,19 @@ class _DashboardAttentionCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                TextButton(
-                  onPressed: onViewAll,
-                  child: Text(_tr('அனைத்தும்', 'View all')),
+                Flexible(
+                  child: TextButton(
+                    onPressed: onViewAll,
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      minimumSize: const Size(48, 48),
+                    ),
+                    child: Text(
+                      _tr('அனைத்தும்', 'View all'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -318,13 +338,15 @@ class _DashboardDueTile extends StatelessWidget {
                   style: const TextStyle(fontWeight: FontWeight.w800),
                 ),
               ),
-              _StatusPill(
-                text: _dashboardAccountKindText(item.kind, isTamil),
-                color: item.kind == DashboardAccountKind.loan
-                    ? _accent(context)
-                    : item.kind == DashboardAccountKind.emi
-                        ? const Color(0xFF3D7EFF)
-                        : _success,
+              Flexible(
+                child: _StatusPill(
+                  text: _dashboardAccountKindText(item.kind, isTamil),
+                  color: item.kind == DashboardAccountKind.loan
+                      ? _accent(context)
+                      : item.kind == DashboardAccountKind.emi
+                          ? const Color(0xFF71951E)
+                          : _success,
+                ),
               ),
             ],
           ),
@@ -334,9 +356,17 @@ class _DashboardDueTile extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
-          trailing: Text(
-            _money(context, item.amount),
-            style: const TextStyle(fontWeight: FontWeight.w800),
+          trailing: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 110),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: Text(
+                _money(context, item.amount),
+                maxLines: 1,
+                style: const TextStyle(fontWeight: FontWeight.w800),
+              ),
+            ),
           ),
         ),
       );
@@ -450,7 +480,7 @@ class _DashboardActivityTile extends StatelessWidget {
               color: entry.kind == DashboardAccountKind.loan
                   ? _accent(context)
                   : entry.kind == DashboardAccountKind.emi
-                      ? const Color(0xFF3D7EFF)
+                      ? const Color(0xFF71951E)
                       : _success,
             ),
           ],
@@ -924,14 +954,28 @@ class _DashboardNotificationTile extends StatelessWidget {
             color: overdue ? const Color(0xFFDC3C3C) : _accent(context),
           ),
         ),
-        title: Text(item.person),
+        title: Text(
+          item.person,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
         subtitle: Text(
           '${_dashboardAccountKindText(item.kind, isTamil)} • '
           '${_dashboardDueDateText(item.dueDate, isTamil)}',
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
         ),
-        trailing: Text(
-          _money(context, item.amount),
-          style: const TextStyle(fontWeight: FontWeight.w800),
+        trailing: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 110),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerRight,
+            child: Text(
+              _money(context, item.amount),
+              maxLines: 1,
+              style: const TextStyle(fontWeight: FontWeight.w800),
+            ),
+          ),
         ),
       );
 }

@@ -269,6 +269,7 @@ class _SavingsPageState extends State<_SavingsPage> {
                 Expanded(
                   child: DropdownButtonFormField<String>(
                     initialValue: _typeFilter,
+                    isExpanded: true,
                     decoration: InputDecoration(
                       labelText: _tr('வகை', 'Type'),
                     ),
@@ -291,6 +292,7 @@ class _SavingsPageState extends State<_SavingsPage> {
                 Expanded(
                   child: DropdownButtonFormField<String>(
                     initialValue: _sort,
+                    isExpanded: true,
                     decoration: InputDecoration(
                       labelText: _tr('வரிசை', 'Sort'),
                     ),
@@ -456,11 +458,18 @@ class _SavingsEntryCard extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        _money(context, entry.amount),
-                        style: const TextStyle(
-                          fontSize: 23,
-                          fontWeight: FontWeight.w800,
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            _money(context, entry.amount),
+                            maxLines: 1,
+                            style: const TextStyle(
+                              fontSize: 23,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
                         ),
                       ),
                       const SizedBox(width: 8),

@@ -215,6 +215,8 @@ class _KadanKanakkuAppState extends State<KadanKanakkuApp>
         onPayment: () => _addPayment(loan),
         onSharePdf: () => _shareLoanPdf(loan),
         onDeletePayment: (payment) => _deletePayment(loan, payment),
+        onClose: () => _closeLoan(loan),
+        onDelete: _deleteLoan,
       );
     });
   }
@@ -229,6 +231,7 @@ class _KadanKanakkuAppState extends State<KadanKanakkuApp>
       onSharePdf: () => _shareEmiPdf(loan),
       onDeletePayment: (payment) => _deleteEmiPayment(loan, payment),
       onClose: () => _closeEmiLoan(loan),
+      onDelete: _deleteEmiLoan,
     );
   }
 
@@ -1151,13 +1154,13 @@ class _KadanKanakkuAppState extends State<KadanKanakkuApp>
     );
   }
 
-  Future<void> _deleteLoan(Loan loan) async {
+  Future<bool> _deleteLoan(Loan loan) async {
     if (!loan.isClosed) {
       _message(_tr(
         'செயலில் உள்ள கடனை நேரடியாக நீக்க முடியாது. முதலில் நிலுவையை முடித்து கடனை மூடவும்.',
         'An active loan cannot be deleted. Settle it and close the loan first.',
       ));
-      return;
+      return false;
     }
     final confirmed = await showDialog<bool>(
       context: _appContext,
@@ -1181,16 +1184,18 @@ class _KadanKanakkuAppState extends State<KadanKanakkuApp>
     );
     if (confirmed == true) {
       await _saveLoans(_loans.where((item) => item.id != loan.id).toList());
+      return true;
     }
+    return false;
   }
 
-  Future<void> _deleteEmiLoan(EmiLoan loan) async {
+  Future<bool> _deleteEmiLoan(EmiLoan loan) async {
     if (!loan.isClosed) {
       _message(_tr(
         'செயலில் உள்ள EMI கடனை நேரடியாக நீக்க முடியாது. முதலில் அனைத்து தவணைகளையும் செலுத்தி கடனை மூடவும்.',
         'An active EMI loan cannot be deleted. Pay all instalments and close it first.',
       ));
-      return;
+      return false;
     }
     final confirmed = await showDialog<bool>(
       context: _appContext,
@@ -1217,7 +1222,9 @@ class _KadanKanakkuAppState extends State<KadanKanakkuApp>
       await _saveEmiLoans(
         _emiLoans.where((item) => item.id != loan.id).toList(),
       );
+      return true;
     }
+    return false;
   }
 
   Future<bool> _deleteCollectionLoan(CollectionLoan loan) async {
@@ -1875,7 +1882,7 @@ class _KadanKanakkuAppState extends State<KadanKanakkuApp>
     final colors = ColorScheme.fromSeed(
       seedColor: appAccentColor(_accentKey),
       brightness: _darkMode ? Brightness.dark : Brightness.light,
-      surface: _darkMode ? const Color(0xff171020) : Colors.white,
+      surface: _darkMode ? const Color(0xff1b2114) : Colors.white,
     );
     return MaterialApp(
       builder: (context, child) => AmountPrivacyScope(
@@ -1907,7 +1914,7 @@ class _KadanKanakkuAppState extends State<KadanKanakkuApp>
         ),
         colorScheme: colors,
         scaffoldBackgroundColor:
-            _darkMode ? const Color(0xff100b18) : const Color(0xfff8f6fc),
+            _darkMode ? const Color(0xff12160d) : const Color(0xfff7f7f0),
         fontFamily: 'sans-serif',
         appBarTheme: AppBarTheme(
           elevation: 0,
@@ -1917,7 +1924,7 @@ class _KadanKanakkuAppState extends State<KadanKanakkuApp>
           surfaceTintColor: Colors.transparent,
         ),
         cardTheme: CardThemeData(
-          color: _darkMode ? const Color(0xff101a2b) : Colors.white,
+          color: _darkMode ? const Color(0xff1e2416) : Colors.white,
           elevation: 0,
           margin: EdgeInsets.zero,
           shape: RoundedRectangleBorder(
@@ -1930,7 +1937,7 @@ class _KadanKanakkuAppState extends State<KadanKanakkuApp>
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
           fillColor:
-              _darkMode ? const Color(0xff142238) : const Color(0xfff6f8fc),
+              _darkMode ? const Color(0xff242b1b) : const Color(0xfff3f4ea),
           contentPadding:
               const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
           border: OutlineInputBorder(
@@ -1943,7 +1950,7 @@ class _KadanKanakkuAppState extends State<KadanKanakkuApp>
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(15),
-            borderSide: const BorderSide(color: Color(0xff1769ff), width: 1.5),
+            borderSide: BorderSide(color: colors.primary, width: 1.5),
           ),
         ),
         filledButtonTheme: FilledButtonThemeData(
@@ -2020,15 +2027,9 @@ class _KadanKanakkuAppState extends State<KadanKanakkuApp>
                       onCollectionPayment: _addCollectionPayment,
                       onEditPhone: _editLoanPhone,
                       onSharePdf: _shareLoanPdf,
-                      onEmiSharePdf: _shareEmiPdf,
-                      onCollectionSharePdf: _shareCollectionPdf,
                       onShareDuesReport: _shareDuesReportPdf,
                       onClose: _closeLoan,
-                      onEmiClose: _closeEmiLoan,
-                      onCollectionSettle: _settleCollectionLoan,
-                      onCollectionDelete: _deleteCollectionLoan,
                       onDelete: _deleteLoan,
-                      onEmiDelete: _deleteEmiLoan,
                       onEmiDetails: (_, loan) => _openEmiDetails(loan),
                       onCollectionDetails: (_, loan) =>
                           _openCollectionDetails(loan),
@@ -2045,6 +2046,8 @@ class _KadanKanakkuAppState extends State<KadanKanakkuApp>
                         onSharePdf: () => _shareLoanPdf(loan),
                         onDeletePayment: (payment) =>
                             _deletePayment(loan, payment),
+                        onClose: () => _closeLoan(loan),
+                        onDelete: _deleteLoan,
                       ),
                       onLanguageChanged: _changeLanguage,
                       onThemeChanged: _changeTheme,
@@ -2156,7 +2159,7 @@ class _AppLockScreenState extends State<AppLockScreen> {
         body: DecoratedBox(
           decoration: const BoxDecoration(
             gradient: LinearGradient(
-              colors: [Color(0xFF081B3A), Color(0xFF1769FF)],
+              colors: [Color(0xFF2F4116), Color(0xFF587529)],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
