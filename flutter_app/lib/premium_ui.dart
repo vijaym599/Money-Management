@@ -35,42 +35,60 @@ class AppAccentOption {
   String label(bool isTamil) => isTamil ? tamilName : englishName;
 }
 
-const appAccentOptions = <AppAccentOption>[
-  AppAccentOption(
-    key: 'olive',
-    tamilName: 'ஆலிவ்',
-    englishName: 'Olive',
-    color: Color(0xFF587529),
-  ),
-  AppAccentOption(
-    key: 'leaf',
-    tamilName: 'இலை',
-    englishName: 'Leaf',
-    color: Color(0xFF71951E),
-  ),
-  AppAccentOption(
-    key: 'gold',
-    tamilName: 'தங்கம்',
-    englishName: 'Gold',
-    color: Color(0xFFF4BE38),
-  ),
-  AppAccentOption(
-    key: 'lemon',
-    tamilName: 'மஞ்சள்',
-    englishName: 'Lemon',
-    color: Color(0xFFEDDA5E),
-  ),
+const _accentSeeds = <(String, String, String, Color)>[
+  ('olive', 'ஆலிவ்', 'Olive', Color(0xFF587529)),
+  ('leaf', 'இலை', 'Leaf', Color(0xFF71951E)),
+  ('gold', 'தங்கம்', 'Gold', Color(0xFFF4BE38)),
+  ('lemon', 'மஞ்சள்', 'Lemon', Color(0xFFEDDA5E)),
+  ('forest', 'காடு', 'Forest', Color(0xFF2E7D32)),
+  ('emerald', 'மரகதம்', 'Emerald', Color(0xFF0F9D76)),
+  ('teal', 'நீலப் பச்சை', 'Teal', Color(0xFF00897B)),
+  ('ocean', 'கடல் நீலம்', 'Ocean', Color(0xFF1769FF)),
+  ('indigo', 'இண்டிகோ', 'Indigo', Color(0xFF3D5AFE)),
+  ('violet', 'ஊதா', 'Violet', Color(0xFF7B2CF3)),
+  ('rose', 'ரோஜா', 'Rose', Color(0xFFE0447B)),
+  ('sunset', 'சூரியன்', 'Sunset', Color(0xFFF0683E)),
 ];
 
-bool isAppAccentKey(String? key) =>
-    appAccentOptions.any((option) => option.key == key);
+final appAccentOptions = _accentSeeds
+    .map(
+      (item) => AppAccentOption(
+        key: item.$1,
+        tamilName: item.$2,
+        englishName: item.$3,
+        color: item.$4,
+      ),
+    )
+    .toList(growable: false);
 
-Color appAccentColor(String? key) => appAccentOptions
-    .firstWhere(
+final _customAccentPattern = RegExp(r'^custom:#([0-9a-fA-F]{6})$');
+
+AppAccentOption _accentOption(String? key) => appAccentOptions.firstWhere(
       (option) => option.key == key,
       orElse: () => appAccentOptions.first,
-    )
-    .color;
+    );
+
+bool isAppAccentKey(String? key) =>
+    key != null &&
+    (_customAccentPattern.hasMatch(key) ||
+        appAccentOptions.any((option) => option.key == key));
+
+Color appAccentColor(String? key) {
+  final custom = key == null ? null : _customAccentPattern.firstMatch(key);
+  if (custom != null) {
+    return Color(int.parse('FF${custom.group(1)}', radix: 16));
+  }
+  return _accentOption(key).color;
+}
+
+String customAccentKey(Color color) =>
+    'custom:#${color.toARGB32().toRadixString(16).padLeft(8, '0').substring(2).toUpperCase()}';
+
+String appAccentLabel(String? key, bool isTamil) {
+  final custom = key == null ? null : _customAccentPattern.firstMatch(key);
+  if (custom != null) return isTamil ? 'தனிப்பயன்' : 'Custom';
+  return _accentOption(key).label(isTamil);
+}
 
 Color appAccentOnColor(Color color) =>
     color.computeLuminance() > 0.42 ? const Color(0xFF14121A) : Colors.white;
@@ -2307,6 +2325,125 @@ class _ProfilePageState extends State<_ProfilePage>
     super.dispose();
   }
 
+  Future<void> _pickAccentColor() async {
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                _tr('வண்ணத் தீம்', 'Color theme'),
+                style: Theme.of(context)
+                    .textTheme
+                    .titleLarge
+                    ?.copyWith(fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                _tr(
+                  'செயலியின் வண்ணத்தைத் தேர்ந்தெடுக்கவும்',
+                  'Choose the app color',
+                ),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+              ),
+              const SizedBox(height: 16),
+              Wrap(
+                spacing: 12,
+                runSpacing: 10,
+                children: [
+                  for (final option in appAccentOptions)
+                    InkWell(
+                      borderRadius: BorderRadius.circular(16),
+                      onTap: () => Navigator.pop(sheetContext, option.key),
+                      child: Padding(
+                        padding: const EdgeInsets.all(4),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _AccentSwatch(
+                              color: option.color,
+                              selected: option.key == widget.accentKey,
+                            ),
+                            const SizedBox(height: 6),
+                            SizedBox(
+                              width: 66,
+                              child: Text(
+                                option.label(widget.isTamil),
+                                textAlign: TextAlign.center,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style:
+                                    Theme.of(context).textTheme.labelSmall,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              const Divider(),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Container(
+                  width: 42,
+                  height: 42,
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: SweepGradient(
+                      colors: [
+                        Colors.red,
+                        Colors.orange,
+                        Colors.yellow,
+                        Colors.green,
+                        Colors.blue,
+                        Colors.purple,
+                        Colors.red,
+                      ],
+                    ),
+                  ),
+                  child:
+                      const Icon(Icons.colorize_rounded, color: Colors.white),
+                ),
+                title: Text(_tr('தனிப்பயன் வண்ணம்', 'Custom color')),
+                subtitle: Text(
+                  _tr(
+                    'உங்களுக்குப் பிடித்த எந்த வண்ணத்தையும் தேர்ந்தெடுக்கவும்',
+                    'Pick any color you like',
+                  ),
+                ),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () async {
+                  final color = await showModalBottomSheet<Color>(
+                    context: sheetContext,
+                    showDragHandle: true,
+                    isScrollControlled: true,
+                    builder: (_) => _CustomColorSheet(
+                      initial: appAccentColor(widget.accentKey),
+                      isTamil: widget.isTamil,
+                    ),
+                  );
+                  if (color != null && sheetContext.mounted) {
+                    Navigator.pop(sheetContext, customAccentKey(color));
+                  }
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (selected != null) widget.onAccentChanged(selected);
+  }
+
   @override
   Widget build(BuildContext context) {
     super.build(context);
@@ -2404,6 +2541,28 @@ class _ProfilePageState extends State<_ProfilePage>
                       'Comfortable viewing at night')),
                   value: widget.darkMode,
                   onChanged: widget.onThemeChanged,
+                ),
+                const Divider(),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading:
+                      const _SettingsIcon(icon: Icons.palette_outlined),
+                  title: Text(_tr('வண்ணத் தீம்', 'Color theme')),
+                  subtitle: Text(
+                    appAccentLabel(widget.accentKey, widget.isTamil),
+                  ),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _AccentSwatch(
+                        color: appAccentColor(widget.accentKey),
+                        size: 26,
+                      ),
+                      const SizedBox(width: 8),
+                      const Icon(Icons.chevron_right_rounded),
+                    ],
+                  ),
+                  onTap: _pickAccentColor,
                 ),
                 const Divider(),
                 ListTile(
@@ -2561,6 +2720,217 @@ class _ProfilePageState extends State<_ProfilePage>
             ),
           ),
           const SizedBox(height: 100),
+        ],
+      ),
+    );
+  }
+}
+
+class _AccentSwatch extends StatelessWidget {
+  const _AccentSwatch({
+    required this.color,
+    this.selected = false,
+    this.size = 44,
+  });
+
+  final Color color;
+  final bool selected;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          color: color,
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: selected
+                ? Theme.of(context).colorScheme.onSurface
+                : Theme.of(context).dividerColor,
+            width: selected ? 2.5 : 1,
+          ),
+        ),
+        child: selected
+            ? Icon(
+                Icons.check_rounded,
+                size: size * .5,
+                color: appAccentOnColor(color),
+              )
+            : null,
+      );
+}
+
+class _ColorSlider extends StatelessWidget {
+  const _ColorSlider({
+    required this.label,
+    required this.value,
+    required this.max,
+    required this.onChanged,
+    this.activeColor,
+  });
+
+  final String label;
+  final double value;
+  final double max;
+  final ValueChanged<double> onChanged;
+  final Color? activeColor;
+
+  @override
+  Widget build(BuildContext context) => Row(
+        children: [
+          SizedBox(
+            width: 92,
+            child: Text(label, style: Theme.of(context).textTheme.bodySmall),
+          ),
+          Expanded(
+            child: Slider(
+              value: value,
+              max: max,
+              activeColor: activeColor,
+              onChanged: onChanged,
+            ),
+          ),
+        ],
+      );
+}
+
+class _CustomColorSheet extends StatefulWidget {
+  const _CustomColorSheet({required this.initial, required this.isTamil});
+
+  final Color initial;
+  final bool isTamil;
+
+  @override
+  State<_CustomColorSheet> createState() => _CustomColorSheetState();
+}
+
+class _CustomColorSheetState extends State<_CustomColorSheet> {
+  late HSVColor _hsv;
+  late final TextEditingController _hex;
+
+  @override
+  void initState() {
+    super.initState();
+    _hsv = HSVColor.fromColor(widget.initial);
+    _hex = TextEditingController(text: _hexOf(_hsv.toColor()));
+  }
+
+  @override
+  void dispose() {
+    _hex.dispose();
+    super.dispose();
+  }
+
+  String _hexOf(Color color) =>
+      '#${color.toARGB32().toRadixString(16).padLeft(8, '0').substring(2).toUpperCase()}';
+
+  String _tr(String ta, String en) => widget.isTamil ? ta : en;
+
+  void _setHsv(HSVColor value) {
+    setState(() {
+      _hsv = value;
+      _hex.text = _hexOf(value.toColor());
+    });
+  }
+
+  void _applyHex(String value) {
+    final match = RegExp(r'^#?([0-9a-fA-F]{6})$').firstMatch(value.trim());
+    if (match == null) return;
+    setState(
+      () => _hsv = HSVColor.fromColor(
+        Color(int.parse('FF${match.group(1)}', radix: 16)),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final color = _hsv.toColor();
+    final textTheme = Theme.of(context).textTheme;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        0,
+        20,
+        MediaQuery.of(context).viewInsets.bottom + 20,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            _tr('தனிப்பயன் வண்ணம்', 'Custom color'),
+            style: textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 14),
+          Container(
+            height: 84,
+            width: double.infinity,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Text(
+              'Aa',
+              style: TextStyle(
+                color: appAccentOnColor(color),
+                fontSize: 30,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          _ColorSlider(
+            label: _tr('தொனி', 'Hue'),
+            value: _hsv.hue,
+            max: 360,
+            activeColor: HSVColor.fromAHSV(1, _hsv.hue, 1, 1).toColor(),
+            onChanged: (value) => _setHsv(_hsv.withHue(value)),
+          ),
+          _ColorSlider(
+            label: _tr('தெவிட்டு', 'Saturation'),
+            value: _hsv.saturation,
+            max: 1,
+            activeColor: color,
+            onChanged: (value) => _setHsv(_hsv.withSaturation(value)),
+          ),
+          _ColorSlider(
+            label: _tr('ஒளி', 'Brightness'),
+            value: _hsv.value,
+            max: 1,
+            activeColor: color,
+            onChanged: (value) => _setHsv(_hsv.withValue(value)),
+          ),
+          const SizedBox(height: 4),
+          TextField(
+            controller: _hex,
+            textCapitalization: TextCapitalization.characters,
+            decoration: InputDecoration(
+              labelText: _tr('ஹெக்ஸ் குறியீடு', 'Hex code'),
+              prefixIcon: const Icon(Icons.tag_rounded),
+            ),
+            onChanged: _applyHex,
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: Text(_tr('ரத்து', 'Cancel')),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: FilledButton(
+                  onPressed: () => Navigator.pop(context, color),
+                  child: Text(_tr('பயன்படுத்து', 'Apply')),
+                ),
+              ),
+            ],
+          ),
         ],
       ),
     );
