@@ -679,8 +679,12 @@ class PdfStatementService {
                   : ['Month', 'Interest', 'Paid', 'Balance', 'Status'],
               data: months.map((month) {
                 final status = loan.statusFor(month, today: now);
+                final start = loan.interestPeriodStart(month);
+                final end = loan.interestPeriodEnd(month);
+                final range =
+                    '${DateFormat('dd MMM').format(start)} - ${DateFormat('dd MMM yyyy').format(end)}';
                 return [
-                  _monthLabel(month, isTamil),
+                  '${_monthLabel(month, isTamil)}\n$range',
                   _money(status.expected),
                   _money(status.paid),
                   _money(status.remaining),

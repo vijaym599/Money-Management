@@ -112,8 +112,12 @@ void main() {
       );
 
       expect(
-        loan.statusFor('2026-02', today: DateTime(2026, 3, 1)).dueDate,
-        DateTime(2026, 2, 28),
+        loan.statusFor('2026-01', today: DateTime(2026, 3, 1)).dueDate,
+        DateTime(2026, 2, 1),
+      );
+      expect(
+        loan.statusFor('2026-02', today: DateTime(2026, 4, 1)).dueDate,
+        DateTime(2026, 3, 1),
       );
     });
 
@@ -268,7 +272,7 @@ void main() {
 
       final restoredOldLoan = Loan.fromJson(oldData);
       expect(restoredOldLoan.interestStartDate, DateTime(2026, 1, 10));
-      expect(restoredOldLoan.firstInterestDueDate, DateTime(2026, 2, 9));
+      expect(restoredOldLoan.firstInterestDueDate, DateTime(2026, 2, 10));
 
       final updatedLoan = Loan(
         id: 'new-loan',
@@ -301,13 +305,13 @@ void main() {
         dueDay: 31,
         startDate: DateTime(2026, 1, 10),
         interestStartDate: DateTime(2026, 1, 20),
-        firstInterestDueDate: DateTime(2026, 2, 15),
+        firstInterestDueDate: DateTime(2026, 2, 20),
         note: '',
         payments: const [],
       );
 
-      expect(loan.statusFor('2026-01').dueDate, DateTime(2026, 2, 19));
-      expect(loan.statusFor('2026-02').dueDate, DateTime(2026, 3, 19));
+      expect(loan.statusFor('2026-01').dueDate, DateTime(2026, 2, 20));
+      expect(loan.statusFor('2026-02').dueDate, DateTime(2026, 3, 20));
     });
 
     test('editing freezes paid periods and recalculates unpaid periods', () {
@@ -347,7 +351,7 @@ void main() {
       expect(edited.payments, hasLength(1));
       expect(edited.statusFor('2026-01').expected, 200);
       expect(edited.statusFor('2026-01').remaining, 150);
-      expect(edited.statusFor('2026-01').dueDate, DateTime(2026, 1, 31));
+      expect(edited.statusFor('2026-01').dueDate, DateTime(2026, 2, 1));
       expect(edited.interestForMonth('2026-02'), 300);
     });
 
@@ -400,7 +404,7 @@ void main() {
         dueDay: 5,
         startDate: DateTime(2026, 8, 1),
         interestStartDate: DateTime(2026, 8, 1),
-        firstInterestDueDate: DateTime(2026, 8, 31),
+        firstInterestDueDate: DateTime(2026, 9, 1),
         note: '',
         payments: const [],
       );
@@ -408,13 +412,98 @@ void main() {
       expect(loan.overdueInterest(today: DateTime(2026, 8, 23)), 0);
       expect(
         loan.accruedInterest(today: DateTime(2026, 8, 23)),
-        closeTo(4000 * 23 / 31, .01),
+        closeTo(4000 * 22 / 31, .01),
       );
-      expect(loan.statusFor('2026-08').dueDate, DateTime(2026, 8, 31));
-      expect(loan.statusFor('2026-09').dueDate, DateTime(2026, 9, 30));
-      expect(loan.statusFor('2026-10').dueDate, DateTime(2026, 10, 31));
+      expect(loan.statusFor('2026-08').dueDate, DateTime(2026, 9, 1));
+      expect(loan.statusFor('2026-09').dueDate, DateTime(2026, 10, 1));
+      expect(loan.statusFor('2026-10').dueDate, DateTime(2026, 11, 1));
       expect(loan.overdueInterest(today: DateTime(2026, 10, 23)), 8000);
       expect(loan.overdueMonthCount(today: DateTime(2026, 10, 23)), 2);
+    });
+
+    test('calendar-month anniversaries count completed months (May 4 example)',
+        () {
+      final loan = Loan(
+        id: 'calendar-boundary',
+        direction: 'given',
+        person: 'Arun',
+        principal: 10000,
+        rate: 2,
+        dueDay: 4,
+        startDate: DateTime(2026, 5, 4),
+        note: '',
+        payments: const [],
+      );
+
+      expect(loan.overdueMonthCount(today: DateTime(2026, 6, 3)), 0);
+      expect(loan.overdueMonthCount(today: DateTime(2026, 6, 4)), 1);
+      expect(loan.overdueMonthCount(today: DateTime(2026, 7, 3)), 1);
+      expect(loan.overdueMonthCount(today: DateTime(2026, 7, 4)), 2);
+      expect(loan.statusFor('2026-05').dueDate, DateTime(2026, 6, 4));
+      expect(loan.statusFor('2026-06').dueDate, DateTime(2026, 7, 4));
+    });
+
+    test('handles month-end anniversaries and leap year boundaries', () {
+      final jan31 = Loan(
+        id: 'month-end',
+        direction: 'given',
+        person: 'Mala',
+        principal: 10000,
+        rate: 2,
+        dueDay: 31,
+        startDate: DateTime(2025, 1, 31),
+        note: '',
+        payments: const [],
+      );
+
+      expect(jan31.statusFor('2025-01').dueDate, DateTime(2025, 2, 28));
+      expect(jan31.statusFor('2025-02').dueDate, DateTime(2025, 3, 31));
+      expect(jan31.statusFor('2025-03').dueDate, DateTime(2025, 4, 30));
+
+      final leap = Loan(
+        id: 'leap',
+        direction: 'given',
+        person: 'Mala',
+        principal: 10000,
+        rate: 2,
+        dueDay: 29,
+        startDate: DateTime(2024, 1, 29),
+        note: '',
+        payments: const [],
+      );
+      expect(leap.statusFor('2024-01').dueDate, DateTime(2024, 2, 29));
+      expect(leap.statusFor('2024-02').dueDate, DateTime(2024, 3, 29));
+      expect(leap.overdueMonthCount(today: DateTime(2024, 2, 28)), 0);
+      expect(leap.overdueMonthCount(today: DateTime(2024, 2, 29)), 1);
+    });
+
+    test('partial interest payment leaves only remaining balance due', () {
+      final loan = Loan(
+        id: 'partial-interest',
+        direction: 'given',
+        person: 'Ravi',
+        principal: 10000,
+        rate: 2,
+        dueDay: 5,
+        startDate: DateTime(2026, 5, 4),
+        note: '',
+        payments: [
+          LoanPayment(
+            id: 'p1',
+            type: 'interest',
+            amount: 50,
+            date: DateTime(2026, 6, 4),
+            month: '2026-05',
+          ),
+        ],
+      );
+
+      final status = loan.statusFor('2026-05', today: DateTime(2026, 6, 4));
+      expect(status.expected, 200);
+      expect(status.paid, 50);
+      expect(status.remaining, 150);
+      expect(loan.overdueInterest(today: DateTime(2026, 6, 4)), 150);
+      expect(loan.accruedInterest(today: DateTime(2026, 6, 4)), 150);
     });
 
     test('removing the last payment also removes its stale snapshot', () {

@@ -676,6 +676,12 @@ class _LedgerCard extends StatelessWidget {
       int.parse(month.substring(0, 4)),
       int.parse(month.substring(5, 7)),
     );
+    final start = loan.interestPeriodStart(month);
+    final end = loan.interestPeriodEnd(month);
+    final locale = isTamil ? 'ta' : 'en';
+    final monthLabel = DateFormat('MMM yyyy', locale).format(date);
+    final range =
+        '${DateFormat('dd MMM', locale).format(start)} - ${DateFormat('dd MMM yyyy', locale).format(end)}';
     final color = status.remaining <= .009
         ? const Color(0xFF16856F)
         : status.isDue
@@ -689,7 +695,7 @@ class _LedgerCard extends StatelessWidget {
       child: Column(
         children: [
           _LedgerRow(
-            month: DateFormat('MMM yyyy', isTamil ? 'ta' : 'en').format(date),
+            month: '$monthLabel\n$range',
             expected: money(status.expected),
             remaining: money(status.remaining),
             color: color,

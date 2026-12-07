@@ -379,8 +379,9 @@ class Loan {
 
     final periodStart = _interestPeriodStart(month);
     if (day.isBefore(periodStart) || status.expected <= 0) return 0;
-    final totalDays = status.dueDate.difference(periodStart).inDays + 1;
-    final elapsedDays = day.difference(periodStart).inDays + 1;
+    final totalDays = status.dueDate.difference(periodStart).inDays;
+    if (totalDays <= 0) return status.remaining;
+    final elapsedDays = day.difference(periodStart).inDays;
     final ratio = math.min(1.0, math.max(0.0, elapsedDays / totalDays));
     final accrued = status.expected * ratio;
     return math.max(0.0, accrued - status.paid);
@@ -498,11 +499,15 @@ class Loan {
     final offset = (parts[0] - interestStartDate.year) * 12 +
         parts[1] -
         interestStartDate.month;
+    final n = math.max(0, offset);
     final minimumFirstDue = _interestPeriodCompletionDate(interestStartDate);
     final effectiveFirstDue = firstInterestDueDate.isBefore(minimumFirstDue)
         ? minimumFirstDue
         : firstInterestDueDate;
-    return _addCalendarMonths(effectiveFirstDue, math.max(0, offset));
+    if (effectiveFirstDue == minimumFirstDue) {
+      return _addCalendarMonths(interestStartDate, n + 1);
+    }
+    return _addCalendarMonths(effectiveFirstDue, n);
   }
 
   DateTime _interestPeriodStart(String month) {
@@ -521,8 +526,7 @@ class Loan {
       interestStartDate.year,
       interestStartDate.month + offset - 1,
     );
-    return _interestDueDate(_monthKey(previousMonth))
-        .add(const Duration(days: 1));
+    return _interestDueDate(_monthKey(previousMonth));
   }
 
   DateTime interestPeriodStart(String month) => _interestPeriodStart(month);
@@ -684,13 +688,7 @@ String _monthKey(DateTime date) =>
     '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}';
 
 DateTime _interestPeriodCompletionDate(DateTime start) {
-  final nextMonth = DateTime(start.year, start.month + 1, 1);
-  final anniversary = DateTime(
-    nextMonth.year,
-    nextMonth.month,
-    math.min(start.day, DateTime(nextMonth.year, nextMonth.month + 1, 0).day),
-  );
-  return anniversary.subtract(const Duration(days: 1));
+  return _addCalendarMonths(start, 1);
 }
 
 DateTime _addCalendarMonths(DateTime date, int months) {
